@@ -46,3 +46,7 @@ SDK calls: `useKeyWay`, `useCkbWallet` (address, balance, refreshBalance), `useF
 Payment uses `node.sendPayment` (not `payInvoice`, which waits for settlement and would block on a hold invoice).
 
 Operations note: our hub and test payer lose their peer connections over time (list_peers empty) and do not reconnect by themselves, which makes routes fail with "max outbound liquidity 0". Reconnect with `connect_peer` to bracer (18.163.221.211:8119) and bottle (18.162.235.225:8119).
+
+## Debug note: "Pay from KeyWay" appeared to do nothing (4 Dec 2026)
+
+The hub never saw a payment for the link's hash (invoice stayed Open, no pending TLC), so the payment never left the payer's side. The click handler called `node.sendPayment` and ignored the result. The SDK returns `{ status, failed_error }` and does not throw when a payment fails, so a failed attempt showed nothing. The handler now reads the status, polls `getPayment` for up to 90s, shows the exact `failed_error`, shows "waiting for the escrow" while Inflight, and logs every step to the console with a `[handed]` prefix. `handed-node/watchdog.mjs` (not in this repo) reconnects the hub and test payer to bracer/bottle every 20s.

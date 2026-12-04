@@ -82,6 +82,7 @@ export function KeyWayPayInner({
   const fiber = useFiber();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
   const [routable, setRoutable] = useState<boolean | null>(null);
   const [opening, setOpening] = useState<ChannelOpenStage | "starting" | null>(null);
   const fiberRef = useRef(fiber);
@@ -172,17 +173,57 @@ export function KeyWayPayInner({
   }
 
   async function pay() {
-    if (!fiber.node) return;
+    const node = fiberRef.current.node;
+    if (!node) {
+      setMsg("Your wallet isn't connected yet. Press “Connect your wallet” and try again.");
+      return;
+    }
     setBusy(true);
     setMsg(null);
+    setProgress("Sending the payment…");
     try {
-      // A hold invoice keeps the payment in flight until we release or refund it, so
-      // we start the payment and let the pay page watch the invoice flip to "held".
+      // A hold invoice keeps the payment in flight until we release or refund it, so we
+      // start the payment and let the pay page watch the invoice flip to "held".
       // (fiber.payInvoice would wait for settlement.)
-      await fiber.node.sendPayment({ invoice, max_fee_amount: MAX_FEE_HEX });
-      onSent();
+      console.info("[handed] sendPayment start", { invoice: invoice.slice(0, 24) + "…", max_fee_amount: MAX_FEE_HEX });
+      const sent = await node.sendPayment({ invoice, max_fee_amount: MAX_FEE_HEX });
+      console.info("[handed] sendPayment result", sent);
+      // sendPayment returns a result even when the payment failed: read it, don't assume.
+      let status = sent.status;
+      let failure = sent.failed_error;
+      const hash = sent.payment_hash;
+      const deadline = Date.now() + 90_000;
+      while (status !== "Failed" && status !== "Success" && Date.now() < deadline) {
+        if (status === "Inflight") {
+          setProgress("Payment sent. Waiting for the escrow to confirm it holds the money…");
+          onSent();
+        }
+        await new Promise((r) => setTimeout(r, 2000));
+        const p = await node.getPayment({ payment_hash: hash });
+        console.info("[handed] getPayment", p.status, p.failed_error ?? "");
+        status = p.status;
+        failure = p.failed_error;
+        // Once the escrow shows it holds the payment the page switches to "held" by itself
+        // and this component goes away.
+      }
+      if (status === "Failed") {
+        const detail = failure ?? "no reason given";
+        console.error("[handed] payment failed:", detail);
+        setMsg(`The payment failed: ${detail}`);
+      } else if (status === "Success") {
+        setProgress("Payment complete.");
+        onSent();
+      } else {
+        setMsg(`Still waiting after 90 seconds (payment status: ${status}). Check this page again in a moment.`);
+      }
+      if (status !== "Success") setProgress(null);
     } catch (e) {
-      setMsg(friendlyKeyWayError(toKeyWayError(e).message));
+      console.error("[handed] sendPayment threw", e);
+      const err = toKeyWayError(e);
+      const raw = err.message;
+      const friendly = friendlyKeyWayError(raw);
+      setMsg(friendly === raw ? `The payment didn't go through: ${raw}` : `${friendly} (${raw})`);
+      setProgress(null);
     } finally {
       setBusy(false);
     }
@@ -308,7 +349,8 @@ export function KeyWayPayInner({
         </>
       )}
 
-      {msg && <p className="text-[var(--error)]">{msg}</p>}
+      {progress && <p className="quiet" role="status">{progress}</p>}
+      {msg && <p className="text-[var(--error)]" role="alert">{msg}</p>}
     </div>
   );
 }
