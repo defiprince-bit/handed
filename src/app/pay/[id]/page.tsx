@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { Amount, FeeRows, HeldUntil, Milestone, Shell, statusCopy } from "@/components/ui";
 import { postJson, useLink } from "@/components/use-link";
-import { formatDollars } from "@/lib/money";
+import { formatAmount } from "@/lib/money";
 import type { PublicLink } from "@/lib/store";
 
 const KeyWayPay = dynamic(() => import("@/components/keyway-pay"), { ssr: false });
@@ -70,7 +70,7 @@ export default function PayPage() {
             Pay from your wallet. When the payment lands, this page updates on its own.
           </p>
           {keywayOn && (
-            <KeyWayPay invoice={link.invoiceAddress} onFee={onFee} onSent={() => setMsg(null)} />
+            <KeyWayPay invoice={link.invoiceAddress} amount={link.amount} onFee={onFee} onSent={() => setMsg(null)} />
           )}
           <button
             className="btn btn-ghost"
@@ -150,7 +150,7 @@ export default function PayPage() {
 
       {link.networkFee && (
         <p className="quiet mt-6">
-          Network fee paid: {formatDollars(link.networkFee)}
+          Network fee paid: {formatAmount(link.networkFee)}
         </p>
       )}
       <p className="hash mt-8">Payment {link.paymentHash}</p>

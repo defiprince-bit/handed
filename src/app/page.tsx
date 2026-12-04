@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Shell, AssetLabel } from "@/components/ui";
 import type { PublicLink } from "@/lib/store";
-import { formatDollars, formatDuration } from "@/lib/money";
+import { formatAmount, formatDuration } from "@/lib/money";
+import { ASSET_KIND } from "@/lib/display";
 
 type Home = {
   freelancer: { id: string; name: string };
@@ -43,11 +44,11 @@ export default function HomePage() {
         </Link>
       }
     >
-      <p className="quiet mb-2">Your dollars, held in RUSD</p>
-      <div className="amount">{formatDollars(released)}</div>
+      <p className="quiet mb-2">{ASSET_KIND === "ckb" ? "Your balance, held in testnet CKB" : "Your dollars, held in RUSD"}</p>
+      <div className="amount">{formatAmount(released)}</div>
       <AssetLabel />
       {held > 0n && (
-        <p className="quiet mt-3">{formatDollars(held)} currently held for you.</p>
+        <p className="quiet mt-3">{formatAmount(held)} currently held for you.</p>
       )}
       {links.length === 0 && (
         <p className="quiet mt-6">Request your first payment.</p>
@@ -69,7 +70,7 @@ export default function HomePage() {
               <li key={l.id}>
                 <Link href={`/p/${l.id}`} className="flex items-baseline justify-between gap-4 p-4">
                   <div>
-                    <div className="font-medium">{formatDollars(l.amount)}</div>
+                    <div className="font-medium">{formatAmount(l.amount)}</div>
                     <AssetLabel />
                     <p className="quiet mt-1">
                       {l.status}
@@ -78,7 +79,7 @@ export default function HomePage() {
                     </p>
                   </div>
                   <div className="text-right text-sm">
-                    {l.status === "released" && <div>Fee {formatDollars(l.ourFee ?? "0")}</div>}
+                    {l.status === "released" && <div>Fee {formatAmount(l.ourFee ?? "0")}</div>}
                     {l.measuredMs != null && l.measuredMs > 0 && (
                       <div className="quiet">{formatDuration(l.measuredMs)}</div>
                     )}

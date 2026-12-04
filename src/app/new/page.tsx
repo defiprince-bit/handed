@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Shell, AssetLabel } from "@/components/ui";
 import { postJson } from "@/components/use-link";
-import { formatDollars } from "@/lib/money";
+import { formatAmount, unitsToBase } from "@/lib/money";
+import { ASSET_KIND } from "@/lib/display";
 import type { PublicLink } from "@/lib/store";
 
 export default function NewLinkPage() {
@@ -60,7 +61,7 @@ export default function NewLinkPage() {
           <input value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="field">
-          Amount
+          {ASSET_KIND === "ckb" ? "Amount (testnet CKB)" : "Amount (USD)"}
           <input
             type="number"
             min="0.00000001"
@@ -72,7 +73,7 @@ export default function NewLinkPage() {
         </label>
         <div>
           <div className="amount" style={{ fontSize: "2rem" }}>
-            {Number(amount) > 0 ? formatDollars(Number(amount)) : "—"}
+            {Number(amount) > 0 ? formatAmount(unitsToBase(Number(amount))) : "—"}
           </div>
           <AssetLabel />
         </div>

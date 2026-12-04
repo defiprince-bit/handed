@@ -31,3 +31,18 @@ To pay a Handed link the payer should:
 They do not need to open a channel to our hub itself, and they should not be asked to fund our node. Token (RUSD) channels in KeyWay are still marked preview; this path is testnet CKB.
 
 **Tested headlessly (Chrome, no sign-in):** with a registered app ID, opening `http://localhost:3000/pay/...` shows KeyWay's email **Log in** and does not log an origin/CORS error. Sign-in still needs an emailed code, so a full pay has to be done in a real browser.
+
+
+## First-time payer: "Get ready to pay" (pay page)
+
+A new KeyWay wallet is empty, so the pay page walks the payer through it instead of showing a dead "Pay" button.
+Shown when the connected wallet's spendable CKB-channel balance is below the invoice amount:
+
+1. Wallet address (copyable), on-chain balance, link to `https://faucet.nervos.org/?address=<address>`. Balance refreshes every 4s.
+2. "Open channel": opens a channel to bottle via `useFiber().openChannel({ peer, public: true })`. Before signing, the page shows the amounts KeyWay's own preview returns (`approveFiberChannelOpen`: channel funding, network fee, one-time fee reserve, peer). Nothing is hard-coded.
+3. "Channel opening…" until `useFiber().channels` has a ready CKB channel (polled with `refreshChannels`). Then "Pay from KeyWay" turns on once `estimatePayment` says the route works.
+
+SDK calls: `useKeyWay`, `useCkbWallet` (address, balance, refreshBalance), `useFiber` (status, start, channels, refreshChannels, openChannel, estimatePayment, node.sendPayment), `KeyWayProvider.approveFiberChannelOpen`.
+Payment uses `node.sendPayment` (not `payInvoice`, which waits for settlement and would block on a hold invoice).
+
+Operations note: our hub and test payer lose their peer connections over time (list_peers empty) and do not reconnect by themselves, which makes routes fail with "max outbound liquidity 0". Reconnect with `connect_peer` to bracer (18.163.221.211:8119) and bottle (18.162.235.225:8119).

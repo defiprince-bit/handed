@@ -1,7 +1,8 @@
-import { TIME_ZONE } from "./display";
+import { ASSET_KIND, TIME_ZONE } from "./display";
 
-export const dollarsToShannons = (dollars: number): bigint =>
-  BigInt(Math.round(dollars * 1e8));
+/** Whole units of the asset (CKB, or RUSD later) to base units. Both have 8 decimals. */
+export const unitsToBase = (units: number): bigint => BigInt(Math.round(units * 1e8));
+export const dollarsToShannons = unitsToBase;
 
 export const shannonsToDollars = (s: bigint | string): number =>
   Number(BigInt(s)) / 1e8;
@@ -30,4 +31,22 @@ export function formatDuration(ms: number): string {
   const s = ms / 1000;
   if (s < 10) return `${s.toFixed(1)}s`;
   return `${Math.round(s)}s`;
+}
+
+/** Base units to a plain decimal string, e.g. 100000000 -> "1", 200100 -> "0.002001". */
+export function formatUnits(base: bigint | string): string {
+  const n = BigInt(base);
+  const neg = n < 0n;
+  const abs = neg ? -n : n;
+  const whole = abs / 100_000_000n;
+  const frac = (abs % 100_000_000n).toString().padStart(8, "0").replace(/0+$/, "");
+  const w = new Intl.NumberFormat("en-US").format(whole);
+  return `${neg ? "-" : ""}${w}${frac ? `.${frac}` : ""}`;
+}
+
+/** Amount in the asset actually in use: "1 CKB" today, "$1.00" once RUSD (a dollar stablecoin) is live. */
+export function formatAmount(base: bigint | string | number): string {
+  const b = typeof base === "number" ? BigInt(Math.round(base)) : BigInt(base);
+  if (ASSET_KIND === "rusd") return formatDollars(b);
+  return `${formatUnits(b)} CKB`;
 }

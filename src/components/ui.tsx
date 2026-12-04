@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { PublicLink } from "@/lib/store";
 import { ASSET_LABEL } from "@/lib/display";
-import { formatDollars, formatDuration, formatWat } from "@/lib/money";
+import { formatAmount, formatDuration, formatWat } from "@/lib/money";
 
 export function Shell({
   children,
@@ -30,7 +30,7 @@ export function AssetLabel({ className = "" }: { className?: string }) {
 export function Amount({ value }: { value: string | bigint }) {
   return (
     <div>
-      <div className="amount">{formatDollars(value)}</div>
+      <div className="amount">{formatAmount(value)}</div>
       <AssetLabel />
     </div>
   );
@@ -43,7 +43,7 @@ export function FeeRows({ link, side }: { link: PublicLink; side: "freelancer" |
         <div className="row">
           <span>Our fee</span>
           <span>
-            {formatDollars(link.ourFee ?? "0")}{" "}
+            {formatAmount(link.ourFee ?? "0")}{" "}
             <span className="quiet">{link.ourFee === "0" ? "(free)" : "(you pay this)"}</span>
           </span>
         </div>
@@ -60,7 +60,7 @@ export function FeeRows({ link, side }: { link: PublicLink; side: "freelancer" |
     <div className="mt-4">
       <div className="row">
         <span>Network fee, paid by you</span>
-        <span>{link.networkFee ? formatDollars(link.networkFee) : "Shown when you pay"}</span>
+        <span>{link.networkFee ? formatAmount(link.networkFee) : "Shown when you pay"}</span>
       </div>
       <p className="quiet mt-2">The freelancer covers our fee.</p>
     </div>
