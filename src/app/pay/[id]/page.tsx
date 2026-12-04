@@ -1,11 +1,15 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useState } from "react";
 import { Amount, FeeRows, HeldUntil, Milestone, Shell, statusCopy } from "@/components/ui";
 import { postJson, useLink } from "@/components/use-link";
 import { formatDollars } from "@/lib/money";
 import type { PublicLink } from "@/lib/store";
+
+const KeyWayPay = dynamic(() => import("@/components/keyway-pay"), { ssr: false });
+const keywayOn = Boolean(process.env.NEXT_PUBLIC_KEYWAY_APP_ID);
 
 export default function PayPage() {
   const { id } = useParams<{ id: string }>();
@@ -15,6 +19,9 @@ export default function PayPage() {
   const [reason, setReason] = useState("");
   const [showDispute, setShowDispute] = useState(false);
   const [testPayOn, setTestPayOn] = useState(false);
+  const [walletFee, setWalletFee] = useState<string | null>(null);
+  const onFee = useCallback((f: string | null) => setWalletFee(f), []);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     fetch("/api/health")
@@ -38,7 +45,7 @@ export default function PayPage() {
   if (error) return <Shell><p>{error}</p></Shell>;
   if (!link) return <Shell><p className="quiet">Loading…</p></Shell>;
 
-  const shown = { ...link, networkFee: link.networkFee ?? estimate ?? undefined };
+  const shown = { ...link, networkFee: link.networkFee ?? walletFee ?? estimate ?? undefined };
 
   return (
     <Shell>
@@ -60,16 +67,29 @@ export default function PayPage() {
       {link.status === "open" && (
         <div className="mt-6 grid gap-3">
           <p className="quiet">
-            Continue in your wallet to pay this request. When the payment lands, this page will
-            update on its own.
+            Pay from your wallet. When the payment lands, this page updates on its own.
           </p>
+          {keywayOn && (
+            <KeyWayPay invoice={link.invoiceAddress} onFee={onFee} onSent={() => setMsg(null)} />
+          )}
           <button
             className="btn btn-ghost"
             type="button"
-            onClick={() => navigator.clipboard.writeText(link.invoiceAddress)}
+            onClick={async () => {
+              await navigator.clipboard.writeText(link.invoiceAddress);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            }}
           >
-            Copy invoice
+            {copied ? "Copied" : "Copy invoice"}
           </button>
+          <p className="quiet">
+            Prefer another wallet? Copy the invoice and paste it into{" "}
+            <a className="underline" href="https://ckbkeyway.dev/app" target="_blank" rel="noreferrer">
+              CKB KeyWay
+            </a>{" "}
+            (Pay an invoice) or any Fiber testnet wallet.
+          </p>
           {testPayOn && (
             <button
               className="btn"

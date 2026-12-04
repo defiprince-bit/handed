@@ -54,7 +54,7 @@ Client (browser wallet)      Handed server                     Freelancer (brows
 | Milestones (split a job into several links) | working |
 | Asset | **Testnet CKB, stand-in for RUSD** (the Stable++ faucet needs a JoyID browser wallet; we have not claimed RUSD yet) |
 | Cash-out to a local bank | **mocked**, labelled "coming later" |
-| Browser wallet (CKB KeyWay) hand-off | invoice is shown and can be copied; a local "Pay with test node" helper is used until KeyWay is wired |
+| Browser wallet (CKB KeyWay) hand-off | wired through the KeyWay React SDK (needs a registered app ID, see [docs/keyway-handoff.md](docs/keyway-handoff.md)); copy-invoice fallback always works; a local "Pay with test node" helper is used for tests. Not yet tested with a real KeyWay sign-in |
 | Mainnet | out of scope |
 
 Measured Fiber timings and hold-timeout findings: [docs/fiber-testnet-findings.md](docs/fiber-testnet-findings.md).
