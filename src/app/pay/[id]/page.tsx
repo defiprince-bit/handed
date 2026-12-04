@@ -1,0 +1,139 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Amount, FeeRows, HeldUntil, Milestone, Shell, statusCopy } from "@/components/ui";
+import { postJson, useLink } from "@/components/use-link";
+import { formatDollars } from "@/lib/money";
+import type { PublicLink } from "@/lib/store";
+
+export default function PayPage() {
+  const { id } = useParams<{ id: string }>();
+  const { link, estimate, error, setLink } = useLink(id);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [showDispute, setShowDispute] = useState(false);
+  const [testPayOn, setTestPayOn] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/health")
+      .then((r) => r.json())
+      .then((d) => setTestPayOn(Boolean(d.testPay)));
+  }, []);
+
+  async function run(fn: () => Promise<{ link: PublicLink }>) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const data = await fn();
+      setLink(data.link);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error) return <Shell><p>{error}</p></Shell>;
+  if (!link) return <Shell><p className="quiet">Loading…</p></Shell>;
+
+  const shown = { ...link, networkFee: link.networkFee ?? estimate ?? undefined };
+
+  return (
+    <Shell>
+      <div className="card">
+        <Milestone link={link} />
+        <h1 className="mb-2 text-xl font-medium">Pay {link.freelancerName}</h1>
+        <Amount value={link.amount} />
+        {link.note && <p className="quiet mt-3">{link.note}</p>}
+        {(link.status === "open" || link.status === "held" || link.status === "released") && (
+          <FeeRows link={shown} side="client" />
+        )}
+        {link.status === "open" && !link.networkFee && !estimate && (
+          <p className="quiet mt-2">Network fee, paid by you — shown when you pay.</p>
+        )}
+      </div>
+
+      <p className="quiet mt-6">{statusCopy(link, "client")}</p>
+
+      {link.status === "open" && (
+        <div className="mt-6 grid gap-3">
+          <p className="quiet">
+            Continue in your wallet to pay this request. When the payment lands, this page will
+            update on its own.
+          </p>
+          <button
+            className="btn btn-ghost"
+            type="button"
+            onClick={() => navigator.clipboard.writeText(link.invoiceAddress)}
+          >
+            Copy invoice
+          </button>
+          {testPayOn && (
+            <button
+              className="btn"
+              disabled={busy}
+              type="button"
+              onClick={() => run(() => postJson(`/api/links/${link.id}/pay-test`))}
+            >
+              {busy ? "Sending the payment…" : "Pay with test node"}
+            </button>
+          )}
+        </div>
+      )}
+
+      {link.status === "held" && (
+        <div className="mt-6 grid gap-3">
+          <p className="quiet">
+            If you do nothing, it’s released to {link.freelancerName} on <HeldUntil link={link} />.
+          </p>
+          <button
+            className="btn"
+            disabled={busy}
+            type="button"
+            onClick={() => run(() => postJson(`/api/links/${link.id}/approve`))}
+          >
+            {busy ? "Releasing…" : "Approve and release"}
+          </button>
+          {!showDispute ? (
+            <button className="btn btn-danger" type="button" onClick={() => setShowDispute(true)}>
+              Report a problem
+            </button>
+          ) : (
+            <form
+              className="grid gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run(() => postJson(`/api/links/${link.id}/dispute`, { reason }));
+              }}
+            >
+              <label className="field">
+                What’s the problem?
+                <textarea
+                  required
+                  minLength={8}
+                  rows={4}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </label>
+              <button className="btn btn-danger" disabled={busy} type="submit">
+                Submit report
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+
+      {msg && <p className="mt-4 text-[var(--error)]">{msg}</p>}
+
+      {link.networkFee && (
+        <p className="quiet mt-6">
+          Network fee paid: {formatDollars(link.networkFee)}
+        </p>
+      )}
+      <p className="hash mt-8">Payment {link.paymentHash}</p>
+    </Shell>
+  );
+}

@@ -48,14 +48,20 @@ Client (browser wallet)      Handed server                     Freelancer (brows
 
 | Part | Status |
 | --- | --- |
-| Fiber testnet node + channels | in progress |
-| Pay link → invoice → paid → receipt | in progress |
-| Hold-invoice escrow (settle / refund / auto-release) | in progress |
-| Asset | Testnet RUSD if obtainable; otherwise testnet CKB, clearly labelled as a stand-in for RUSD |
+| Pay link → Fiber hold invoice → paid/held | working on testnet |
+| Client approve (settle) or auto-release after the review window | working on testnet |
+| Dispute with a reason, then manual review: release or refund (cancel) | working on testnet |
+| Milestones (split a job into several links) | working |
+| Asset | **Testnet CKB, stand-in for RUSD** (the Stable++ faucet needs a JoyID browser wallet; we have not claimed RUSD yet) |
 | Cash-out to a local bank | **mocked**, labelled "coming later" |
+| Browser wallet (CKB KeyWay) hand-off | invoice is shown and can be copied; a local "Pay with test node" helper is used until KeyWay is wired |
 | Mainnet | out of scope |
 
+Measured Fiber timings and hold-timeout findings: [docs/fiber-testnet-findings.md](docs/fiber-testnet-findings.md).
+
 ## Run locally
+
+You need a Fiber v0.10.1 testnet node. RPC stays on the server (`FIBER_RPC_URL`).
 
 ```bash
 cp .env.example .env.local   # point FIBER_RPC_URL at your fnn node (server-side only)
@@ -63,7 +69,15 @@ npm install
 npm run dev
 ```
 
-`GET /api/health` reports whether the server can reach the Fiber node.
+- `/` freelancer home
+- `/new` create a pay link (optional milestones)
+- `/pay/[id]` client: pay, approve, or report a problem
+- `/p/[id]` freelancer: waiting, held, received, or disputed
+- `/cash-out` mocked cash-out
+- `/review` v1 manual dispute review
+- `GET /api/health` reports whether the server can reach the Fiber node
+
+To exercise escrow against a second local node, set `FIBER_PAYER_RPC_URL` and `ALLOW_TEST_PAY=true`, then run `node scripts/e2e-escrow.mjs` while the app is running.
 
 ## Credits
 

@@ -1,0 +1,55 @@
+import { dollarsToShannons } from "@/lib/money";
+import { createLinks } from "@/lib/escrow";
+import { ensureFreelancer } from "@/lib/session";
+import { ALLOW_TEST_PAY, FEE_RATE, FREE_COUNT, RELEASE_WINDOW_MS } from "@/lib/config";
+import { publicLink, readStore } from "@/lib/store";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const freelancer = await ensureFreelancer();
+  const links = readStore()
+    .links.filter((l) => l.freelancerId === freelancer.id)
+    .map(publicLink)
+    .sort((a, b) => b.createdAt - a.createdAt);
+  return Response.json({
+    freelancer,
+    links,
+    settings: {
+      feeRate: FEE_RATE,
+      freeCount: FREE_COUNT,
+      releaseWindowHours: RELEASE_WINDOW_MS / (60 * 60 * 1000),
+    },
+  });
+}
+
+export async function POST(req: Request) {
+  const freelancer = await ensureFreelancer();
+  const body = (await req.json()) as {
+    amount?: number;
+    note?: string;
+    milestones?: number;
+    releaseWindowSeconds?: number;
+  };
+  const amount = Number(body.amount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return Response.json({ error: "Enter an amount greater than zero." }, { status: 400 });
+  }
+  try {
+    const links = await createLinks({
+      freelancerId: freelancer.id,
+      freelancerName: freelancer.name,
+      amountShannons: dollarsToShannons(amount),
+      note: body.note?.trim() || undefined,
+      milestones: body.milestones,
+      releaseWindowMs:
+        ALLOW_TEST_PAY && body.releaseWindowSeconds
+          ? Number(body.releaseWindowSeconds) * 1000
+          : undefined,
+    });
+    return Response.json({ links });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "Couldn’t create the pay link.";
+    return Response.json({ error: message }, { status: 500 });
+  }
+}

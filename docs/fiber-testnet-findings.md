@@ -50,3 +50,15 @@ It can send **20 testnet RUSD** per claim, plus 0.1 tccBTC. "Claim CKB" only ope
 It does **not** take a pasted CKB address and has no public claim API we could call with the hub address. The Claim buttons only appear after a **JoyID** wallet is connected in the browser ("Connect Wallet"). The 20 RUSD is sent to that connected wallet; Fiber docs then say transfer it to the node address. No captcha or bot-check showed up in the page's JavaScript.
 
 We did not claim: a browser wallet connection is required, and we will not bypass that. Testnet RUSD is still not in the hub.
+
+## App escrow paths (measured 4 Dec 2026, 09:30 WAT)
+
+End-to-end against the Handed app + the same testnet CKB stand-in route (payer → bottle → bracer → hub), 1 CKB each:
+
+| Path | Result |
+| --- | --- |
+| Pay → hold → client approve (settle) | held in 1.25 s; released (`approved`). Payer routing fee 0.002001 CKB. Our fee 0 (within the free first N). |
+| Pay → hold → dispute with a reason → review refund (cancel) | disputed, then refunded. |
+| Pay → hold → auto-release after an 8 s test window | released (`auto`) after 9.6 s total; the window started at pay and lasted 8 s as set. |
+
+Production links use a 48-hour review window and a 4-day `final_expiry_delta` / invoice expiry.

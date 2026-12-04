@@ -1,0 +1,16 @@
+export const FEE_RATE = Number(process.env.HANDED_FEE_RATE ?? "0.005");
+export const FREE_COUNT = Number(process.env.HANDED_FREE_COUNT ?? "3");
+export const RELEASE_WINDOW_MS =
+  Number(process.env.HANDED_RELEASE_WINDOW_HOURS ?? "48") * 60 * 60 * 1000;
+export const FINAL_EXPIRY_DELTA_MS = Number(
+  process.env.HANDED_FINAL_EXPIRY_DELTA_MS ?? String(4 * 24 * 60 * 60 * 1000),
+);
+export const INVOICE_EXPIRY_SECONDS = Number(
+  process.env.HANDED_INVOICE_EXPIRY_SECONDS ?? String(4 * 24 * 60 * 60),
+);
+export const DEFAULT_NAME = process.env.HANDED_NAME ?? "Amara";
+export const ALLOW_TEST_PAY = process.env.ALLOW_TEST_PAY === "true";
+
+export const feeMillionths = () => BigInt(Math.round(FEE_RATE * 1_000_000));
+
+export { ASSET_LABEL, TIME_ZONE } from "./display";

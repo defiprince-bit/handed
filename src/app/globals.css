@@ -1,26 +1,199 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --ink: #120e1a;
+  --muted: #6b6479;
+  --paper: #f4f1fb;
+  --paper-2: #e4daf6;
+  --primary: #8b5cf6;
+  --primary-2: #a78bfa;
+  --violet: #5b31d6;
+  --lilac: #c4b5fd;
+  --surface: #17111f;
+  --surface-2: #1c1428;
+  --error: #a8405a;
+  --hairline: rgba(18, 14, 26, 0.1);
+  --glow: rgba(139, 92, 246, 0.28);
+  --background: var(--paper);
+  --foreground: var(--ink);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-violet: var(--violet);
+  --color-lilac: var(--lilac);
+  --color-error: var(--error);
+  --font-sans: var(--font-sans-body);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  min-height: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(900px 420px at 10% -10%, rgba(196, 181, 253, 0.55), transparent 60%),
+    radial-gradient(700px 380px at 90% 0%, rgba(139, 92, 246, 0.18), transparent 55%),
+    linear-gradient(180deg, var(--paper) 0%, var(--paper-2) 100%);
+  font-family: var(--font-sans-body), "Inter", sans-serif;
+}
+
+.shell {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 4rem;
+}
+
+.wordmark {
+  font-family: var(--font-display), "Inter Tight", sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-size: 1.25rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.card {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--hairline);
+  border-radius: 1.25rem;
+  padding: 1.5rem;
+  box-shadow: 0 20px 60px rgba(91, 49, 214, 0.07);
+  backdrop-filter: blur(16px);
+}
+
+.card-dark {
+  background: linear-gradient(180deg, #1c1428 0%, #17111f 100%);
+  color: #f4f1fb;
+  border: 1px solid rgba(196, 181, 253, 0.18);
+  border-radius: 1.25rem;
+  padding: 1.75rem;
+  box-shadow: 0 24px 80px rgba(18, 14, 26, 0.35), 0 0 40px var(--glow);
+}
+
+.amount {
+  font-family: var(--font-display), "Inter Tight", sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  font-size: clamp(2.4rem, 8vw, 3.5rem);
+  line-height: 1;
+  color: var(--violet);
+}
+
+.card-dark .amount {
+  color: #ede9fe;
+}
+
+.asset {
+  margin-top: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.card-dark .asset {
+  color: #c4b5fd;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border-radius: 999px;
+  border: 0;
+  background: var(--primary);
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--violet);
+  border: 1px solid var(--hairline);
+}
+.btn-danger {
+  background: transparent;
+  color: var(--error);
+  border: 1px solid rgba(168, 64, 90, 0.3);
+}
+
+.quiet {
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.hash {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 13px;
+  word-break: break-all;
+  color: var(--muted);
+}
+
+label.field {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+input,
+textarea,
+select {
+  font: inherit;
+  color: var(--ink);
+  background: white;
+  border: 1px solid var(--hairline);
+  border-radius: 0.75rem;
+  padding: 0.7rem 0.85rem;
+}
+input:focus,
+textarea:focus,
+select:focus {
+  outline: 2px solid var(--lilac);
+  border-color: var(--primary);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--hairline);
+  font-size: 0.95rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.rise {
+  animation: rise 0.5s ease both;
 }
