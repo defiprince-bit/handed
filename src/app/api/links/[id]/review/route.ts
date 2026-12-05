@@ -1,8 +1,10 @@
 import { review } from "@/lib/escrow";
+import { reviewAllowed, reviewDenied } from "@/lib/review-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!reviewAllowed(req)) return reviewDenied();
   const { id } = await params;
   const body = (await req.json().catch(() => ({}))) as { action?: string };
   if (body.action !== "release" && body.action !== "refund") {

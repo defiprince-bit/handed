@@ -3,15 +3,20 @@
 
 const HUB_URL = process.env.FIBER_RPC_URL ?? "http://127.0.0.1:8227";
 const PAYER_URL = process.env.FIBER_PAYER_RPC_URL ?? "";
+// Optional bearer token for a hub RPC reached through the authenticated proxy
+// (scripts/rpc-proxy.mjs). Never sent to the browser.
+const HUB_TOKEN = process.env.FIBER_RPC_TOKEN ?? "";
 
 export type Hex = `0x${string}`;
 export type InvoiceStatus = "Open" | "Received" | "Paid" | "Cancelled" | "Expired";
 export type PaymentStatus = "Created" | "Inflight" | "Success" | "Failed";
 
-async function rpc<T>(url: string, method: string, params: unknown[] = []): Promise<T> {
+async function rpc<T>(url: string, method: string, params: unknown[] = [], token = ""): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params }),
     cache: "no-store",
   });
@@ -22,11 +27,23 @@ async function rpc<T>(url: string, method: string, params: unknown[] = []): Prom
 
 export const toHex = (n: bigint | number): Hex => `0x${BigInt(n).toString(16)}`;
 
-export const hubRpc = <T,>(method: string, params: unknown[] = []) => rpc<T>(HUB_URL, method, params);
+export const hubRpc = <T,>(method: string, params: unknown[] = []) => rpc<T>(HUB_URL, method, params, HUB_TOKEN);
 export const payerRpc = <T,>(method: string, params: unknown[] = []) => {
   if (!PAYER_URL) throw new Error("FIBER_PAYER_RPC_URL is not set");
   return rpc<T>(PAYER_URL, method, params);
 };
+
+// RUSD (Stable++) on CKB testnet: an xUDT with 8 decimals. Values can be overridden by env.
+const RUSD_TYPE_SCRIPT = {
+  code_hash: process.env.RUSD_CODE_HASH ?? "0x1142755a044bf2ee358cba9f2da187ce928c91cd4dc8692ded0337efa677d21a",
+  hash_type: process.env.RUSD_HASH_TYPE ?? "type",
+  args: process.env.RUSD_ARGS ?? "0x878fcc6f1f08d48e87bb1c3b3d5083f23f8a39c5d5c764f253b55b998526439b",
+};
+
+/** Undefined for plain CKB invoices; the RUSD type script when the app runs in RUSD. */
+export function udtTypeScript() {
+  return process.env.NEXT_PUBLIC_HANDED_ASSET === "rusd" ? RUSD_TYPE_SCRIPT : undefined;
+}
 
 export function newHoldInvoice(opts: {
   amount: bigint;
@@ -44,6 +61,7 @@ export function newHoldInvoice(opts: {
       expiry: opts.expirySeconds ? toHex(opts.expirySeconds) : undefined,
       final_expiry_delta: opts.finalExpiryDeltaMs ? toHex(opts.finalExpiryDeltaMs) : undefined,
       hash_algorithm: "sha256",
+      udt_type_script: udtTypeScript(),
     },
   ]);
 }

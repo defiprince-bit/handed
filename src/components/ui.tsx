@@ -16,7 +16,13 @@ export function Shell({
         <Link href="/" className="wordmark">
           Handed
         </Link>
-        {right}
+        {right ?? (
+          <nav className="flex gap-2">
+            <Link href="/dashboard" className="btn btn-ghost">
+              Dashboard
+            </Link>
+          </nav>
+        )}
       </header>
       {children}
     </div>
@@ -104,4 +110,91 @@ export function Milestone({ link }: { link: PublicLink }) {
       Milestone {link.milestoneIndex} of {link.milestoneTotal}
     </p>
   );
+}
+
+const STATUS_WORDS: Record<PublicLink["status"], string> = {
+  open: "Waiting for payment",
+  held: "Held",
+  released: "Received",
+  disputed: "In review",
+  refunded: "Refunded",
+  expired: "Expired",
+  cancelled: "Cancelled",
+};
+
+export function statusWord(status: PublicLink["status"], who: "freelancer" | "client" = "freelancer") {
+  if (status === "released" && who === "client") return "Released";
+  return STATUS_WORDS[status];
+}
+
+export function StatusPill({ status, who = "freelancer" }: { status: PublicLink["status"]; who?: "freelancer" | "client" }) {
+  return <span className={`pill pill-${status}`}>{statusWord(status, who)}</span>;
+}
+
+export function MilestoneList({
+  rows,
+  current,
+  hrefFor,
+  who = "freelancer",
+}: {
+  rows: { id: string; milestoneIndex?: number; amount: string; status: PublicLink["status"] }[];
+  current: string;
+  hrefFor: (id: string) => string;
+  who?: "freelancer" | "client";
+}) {
+  if (rows.length < 2) return null;
+  return (
+    <section className="mt-8">
+      <h2 className="eyebrow mb-3">Milestones in this job</h2>
+      <p className="quiet mb-3">Each milestone is its own held payment, so one problem holds up one part only.</p>
+      <ul className="card divide-y divide-[var(--hairline)] !p-0">
+        {rows.map((m) => (
+          <li key={m.id}>
+            <Link
+              href={hrefFor(m.id)}
+              className={`flex items-center justify-between gap-4 p-4 ${m.id === current ? "font-semibold" : ""}`}
+            >
+              <span>
+                Milestone {m.milestoneIndex} · {formatAmount(m.amount)}
+              </span>
+              <StatusPill status={m.status} who={who} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export type ClientRecordStats = { paid: number; approved: number; disputed: number; autoReleased: number; refunded: number };
+
+export function ClientRecord({ stats, label = "Client track record" }: { stats: ClientRecordStats | null; label?: string }) {
+  if (!stats) return null;
+  return (
+    <div className="card !p-4">
+      <h2 className="eyebrow mb-2">{label}</h2>
+      <div className="grid grid-cols-5 gap-2 text-center">
+        {(
+          [
+            ["Paid", stats.paid],
+            ["Approved", stats.approved],
+            ["Disputed", stats.disputed],
+            ["Auto-released", stats.autoReleased],
+            ["Refunded", stats.refunded],
+          ] as const
+        ).map(([k, v]) => (
+          <div key={k}>
+            <div className="stat">{v}</div>
+            <div className="quiet text-xs">{k}</div>
+          </div>
+        ))}
+      </div>
+      <p className="quiet mt-2 text-xs">Counted on this Handed server only (v1).</p>
+    </div>
+  );
+}
+
+export function OfflineNote({ offline }: { offline: boolean }) {
+  if (!offline) return null;
+  return <p className="quiet mt-4" role="status">Reconnecting to Handed… this page keeps trying on its own.</p>;
 }

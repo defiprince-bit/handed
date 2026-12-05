@@ -3,9 +3,10 @@
 import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
-import { Amount, FeeRows, HeldUntil, Milestone, Shell, statusCopy } from "@/components/ui";
+import Link from "next/link";
+import { Amount, FeeRows, HeldUntil, Milestone, MilestoneList, OfflineNote, Shell, statusCopy } from "@/components/ui";
 import { postJson, useLink } from "@/components/use-link";
-import { formatAmount } from "@/lib/money";
+import { formatAmount, formatWat } from "@/lib/money";
 import type { PublicLink } from "@/lib/store";
 
 const KeyWayPay = dynamic(() => import("@/components/keyway-pay"), { ssr: false });
@@ -13,7 +14,7 @@ const keywayOn = Boolean(process.env.NEXT_PUBLIC_KEYWAY_APP_ID);
 
 export default function PayPage() {
   const { id } = useParams<{ id: string }>();
-  const { link, estimate, error, setLink } = useLink(id);
+  const { link, estimate, error, setLink, milestones, offline } = useLink(id);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [reason, setReason] = useState("");
@@ -22,6 +23,11 @@ export default function PayPage() {
   const [walletFee, setWalletFee] = useState<string | null>(null);
   const onFee = useCallback((f: string | null) => setWalletFee(f), []);
   const [copied, setCopied] = useState(false);
+
+  // Remember this browser as the payer, for the client track record.
+  useEffect(() => {
+    fetch(`/api/links/${id}/client`, { method: "POST" }).catch(() => undefined);
+  }, [id]);
 
   useEffect(() => {
     fetch("/api/health")
@@ -121,6 +127,12 @@ export default function PayPage() {
               Report a problem
             </button>
           ) : (
+            <>
+            <p className="quiet">
+              Tell us what went wrong. The payment stays held while we review it, and we decide within 24 hours
+              to either release it to {link.freelancerName} or refund you in full. Reporting a problem is only
+              possible before <HeldUntil link={link} />.
+            </p>
             <form
               className="grid gap-3"
               onSubmit={(e) => {
@@ -141,12 +153,32 @@ export default function PayPage() {
               <button className="btn btn-danger" disabled={busy} type="submit">
                 Submit report
               </button>
+              <button className="btn btn-ghost" type="button" onClick={() => setShowDispute(false)}>
+                Cancel
+              </button>
             </form>
+            </>
           )}
         </div>
       )}
 
+      {link.status === "disputed" && link.reviewBy && (
+        <p className="quiet mt-3">
+          Your reason: “{link.disputeReason}”. Decision by {formatWat(link.reviewBy)}.
+        </p>
+      )}
+
+      {link.status !== "open" && (
+        <div className="mt-6">
+          <Link href={`/r/${link.id}`} className="btn btn-ghost">
+            View receipt
+          </Link>
+        </div>
+      )}
+
       {msg && <p className="mt-4 text-[var(--error)]">{msg}</p>}
+      <OfflineNote offline={offline} />
+      <MilestoneList rows={milestones} current={link.id} hrefFor={(m) => `/pay/${m}`} who="client" />
 
       {link.networkFee && (
         <p className="quiet mt-6">

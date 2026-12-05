@@ -3,12 +3,12 @@
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Amount, FeeRows, Milestone, Shell, statusCopy } from "@/components/ui";
+import { Amount, ClientRecord, FeeRows, Milestone, MilestoneList, OfflineNote, Shell, statusCopy } from "@/components/ui";
 import { useLink } from "@/components/use-link";
 
 export default function FreelancerPaymentPage() {
   const { id } = useParams<{ id: string }>();
-  const { link, error } = useLink(id);
+  const { link, error, milestones, client, offline } = useLink(id);
   const [copied, setCopied] = useState(false);
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
@@ -40,8 +40,8 @@ export default function FreelancerPaymentPage() {
   return (
     <Shell
       right={
-        <Link href="/" className="btn btn-ghost">
-          Home
+        <Link href="/dashboard" className="btn btn-ghost">
+          Dashboard
         </Link>
       }
     >
@@ -70,6 +70,24 @@ export default function FreelancerPaymentPage() {
           <button className="btn" onClick={copy} type="button">
             {copied ? "Copied" : "Copy pay link"}
           </button>
+        </div>
+      )}
+
+      {link.status !== "open" && (
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href={`/r/${link.id}`} className="btn btn-ghost">
+            View receipt
+          </Link>
+        </div>
+      )}
+
+      <OfflineNote offline={offline} />
+
+      <MilestoneList rows={milestones} current={link.id} hrefFor={(m) => `/p/${m}`} />
+
+      {client && (
+        <div className="mt-8">
+          <ClientRecord stats={client} label="This client’s track record" />
         </div>
       )}
 

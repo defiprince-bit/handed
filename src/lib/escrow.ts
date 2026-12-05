@@ -16,7 +16,7 @@ import {
   type Hex,
 } from "./fiber";
 import { landedCount, ourFeeShannons } from "./fees";
-import { publicLink, withStore, type LinkRecord, type PublicLink } from "./store";
+import { clientRecord, publicLink, withStore, type LinkRecord, type PublicLink } from "./store";
 
 function newPreimage(): { preimage: Hex; paymentHash: Hex } {
   const raw = randomBytes(32);
@@ -98,9 +98,10 @@ export async function syncLink(linkId: string): Promise<PublicLink | null> {
           link.status = "held";
           link.paidAt = Date.now();
           link.heldUntil = link.paidAt + link.releaseWindowMs;
-          if (link.measuredMs == null) link.measuredMs = link.paidAt - link.createdAt;
           const landedBefore = landedCount(s.links, link.freelancerId, link.paidAt);
           link.ourFee = ourFeeShannons(BigInt(link.amount), landedBefore).toString();
+          if (!link.clientId && link.payerCandidate) link.clientId = link.payerCandidate;
+          if (link.clientId) clientRecord(s, link.clientId).paid += 1;
         } else if (inv.status === "Expired") {
           link.status = "expired";
         } else if (inv.status === "Cancelled") {
@@ -110,10 +111,7 @@ export async function syncLink(linkId: string): Promise<PublicLink | null> {
       if (link.status === "held" && Date.now() >= (link.heldUntil ?? 0)) {
         await releaseLocked(link, "auto");
         const released = link.releaseKind === "auto";
-        if (released && link.clientId) {
-          const c = s.clients.find((x) => x.id === link.clientId);
-          if (c) c.autoReleased += 1;
-        }
+        if (released && link.clientId) clientRecord(s, link.clientId).autoReleased += 1;
       }
     } catch (e) {
       // Keep the last known status if the node is briefly unreachable.
@@ -156,27 +154,39 @@ async function releaseLocked(link: LinkRecord, kind: "approved" | "auto" | "revi
   link.releaseKind = kind;
 }
 
-export async function approve(linkId: string): Promise<PublicLink> {
+export type Who = { clientId?: string; freelancerId?: string };
+
+/** Only the paying client may approve or report a problem; never the freelancer who is owed. */
+function assertClient(link: LinkRecord, who: Who) {
+  if (who.freelancerId && who.freelancerId === link.freelancerId) {
+    throw new Error("This is your own payment, so only your client can approve it or report a problem.");
+  }
+  if (link.clientId && who.clientId && who.clientId !== link.clientId) {
+    throw new Error("Only the client who paid can approve this payment or report a problem.");
+  }
+}
+
+export async function approve(linkId: string, who: Who = {}): Promise<PublicLink> {
   return withStore(async (s) => {
     const link = s.links.find((l) => l.id === linkId);
     if (!link) throw new Error("Payment not found.");
     if (link.status !== "held") throw new Error("Only a held payment can be approved.");
+    assertClient(link, who);
+    if (!link.clientId && who.clientId) link.clientId = who.clientId;
     await releaseLocked(link, "approved");
-    if (link.clientId) {
-      const c = s.clients.find((x) => x.id === link.clientId);
-      if (c) c.approved += 1;
-    }
+    if (link.clientId) clientRecord(s, link.clientId).approved += 1;
     return publicLink(link);
   });
 }
 
-export async function openDispute(linkId: string, reason: string, clientId?: string): Promise<PublicLink> {
+export async function openDispute(linkId: string, reason: string, clientId?: string, freelancerId?: string): Promise<PublicLink> {
   const trimmed = reason.trim();
   if (trimmed.length < 8) throw new Error("Please say why you’re reporting a problem (at least a short sentence).");
   return withStore(async (s) => {
     const link = s.links.find((l) => l.id === linkId);
     if (!link) throw new Error("Payment not found.");
     if (link.status !== "held") throw new Error("A problem can only be reported while the payment is held.");
+    assertClient(link, { clientId, freelancerId });
     if (link.heldUntil && Date.now() >= link.heldUntil) {
       throw new Error("The review window has ended, so this payment is being released.");
     }
@@ -184,18 +194,8 @@ export async function openDispute(linkId: string, reason: string, clientId?: str
     link.disputeReason = trimmed;
     link.disputedAt = Date.now();
     link.reviewBy = link.disputedAt + 24 * 60 * 60 * 1000;
-    if (clientId) link.clientId = clientId;
-    if (link.clientId) {
-      const c = s.clients.find((x) => x.id === link.clientId) ?? {
-        id: link.clientId,
-        approved: 0,
-        disputed: 0,
-        autoReleased: 0,
-        refunded: 0,
-      };
-      if (!s.clients.find((x) => x.id === link.clientId)) s.clients.push(c);
-      c.disputed += 1;
-    }
+    if (clientId && !link.clientId) link.clientId = clientId;
+    if (link.clientId) clientRecord(s, link.clientId).disputed += 1;
     return publicLink(link);
   });
 }
@@ -219,10 +219,7 @@ export async function review(linkId: string, action: "release" | "refund"): Prom
         link.status = "refunded";
         link.refundedAt = Date.now();
       }
-      if (link.clientId) {
-        const c = s.clients.find((x) => x.id === link.clientId);
-        if (c) c.refunded += 1;
-      }
+      if (link.clientId) clientRecord(s, link.clientId).refunded += 1;
     }
     return publicLink(link);
   });
@@ -235,6 +232,7 @@ export async function testPay(linkId: string, clientId?: string): Promise<Public
   const link = await withStore((s) => s.links.find((l) => l.id === linkId));
   if (!link) throw new Error("Payment not found.");
   if (link.status !== "open") throw new Error("This request is no longer waiting for payment.");
+  if (clientId) await markPayer(linkId, clientId);
   const started = Date.now();
   let payment = await sendPayment(link.invoiceAddress, false);
   const deadline = Date.now() + 60_000;
@@ -257,12 +255,6 @@ export async function testPay(linkId: string, clientId?: string): Promise<Public
     } catch {
       /* payer fee is best-effort */
     }
-    if (clientId) {
-      l.clientId = clientId;
-      if (!s.clients.find((c) => c.id === clientId)) {
-        s.clients.push({ id: clientId, approved: 0, disputed: 0, autoReleased: 0, refunded: 0 });
-      }
-    }
     return publicLink(l);
   });
   return (await syncLink(linkId)) ?? pub;
@@ -280,4 +272,21 @@ export async function estimateNetworkFee(invoiceAddress: string): Promise<string
 
 export async function getPublic(linkId: string): Promise<PublicLink | null> {
   return syncLink(linkId);
+}
+
+/** Remember which client browser has the pay page open, so a payment can be attributed to it. */
+export async function markPayer(linkId: string, clientId: string): Promise<void> {
+  await withStore((s) => {
+    const link = s.links.find((l) => l.id === linkId);
+    if (link && link.status === "open") link.payerCandidate = clientId;
+  });
+}
+
+export type ClientStats = { paid: number; approved: number; disputed: number; autoReleased: number; refunded: number };
+
+export function clientStats(s: { clients: { id: string; paid?: number; approved: number; disputed: number; autoReleased: number; refunded: number }[] }, id?: string): ClientStats | null {
+  if (!id) return null;
+  const c = s.clients.find((x) => x.id === id);
+  if (!c) return null;
+  return { paid: c.paid ?? 0, approved: c.approved, disputed: c.disputed, autoReleased: c.autoReleased, refunded: c.refunded };
 }

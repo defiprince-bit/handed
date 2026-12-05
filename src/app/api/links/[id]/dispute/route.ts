@@ -1,5 +1,5 @@
 import { openDispute } from "@/lib/escrow";
-import { ensureClient } from "@/lib/session";
+import { ensureClient, peekFreelancerId } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +8,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const body = (await req.json().catch(() => ({}))) as { reason?: string };
   try {
     const clientId = await ensureClient();
-    const link = await openDispute(id, body.reason ?? "", clientId);
+    const link = await openDispute(id, body.reason ?? "", clientId, await peekFreelancerId());
     return Response.json({ link });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Couldn’t open a dispute.";

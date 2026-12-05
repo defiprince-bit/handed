@@ -5,8 +5,8 @@ export default function CashOutPage() {
   return (
     <Shell
       right={
-        <Link href="/" className="btn btn-ghost">
-          Home
+        <Link href="/dashboard" className="btn btn-ghost">
+          Dashboard
         </Link>
       }
     >

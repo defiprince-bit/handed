@@ -51,10 +51,13 @@ Client (browser wallet)      Handed server                     Freelancer (brows
 | Pay link → Fiber hold invoice → paid/held | working on testnet |
 | Client approve (settle) or auto-release after the review window | working on testnet |
 | Dispute with a reason, then manual review: release or refund (cancel) | working on testnet |
-| Milestones (split a job into several links) | working |
+| Milestones (each milestone its own hold invoice) | working on testnet (approve / dispute→refund / auto-release per milestone) |
+| Client track record (paid, approved, disputed, auto-released, refunded) | working (local stats, v1) |
+| Receipt / proof of payment (`/r/[id]`) | working |
+| Landing page and freelancer dashboard | working |
 | Asset | **Testnet CKB, stand-in for RUSD** (the Stable++ faucet needs a JoyID browser wallet; we have not claimed RUSD yet) |
 | Cash-out to a local bank | **mocked**, labelled "coming later" |
-| Browser wallet (CKB KeyWay) hand-off | wired through the KeyWay React SDK (needs a registered app ID, see [docs/keyway-handoff.md](docs/keyway-handoff.md)); copy-invoice fallback always works; a local "Pay with test node" helper is used for tests. Not yet tested with a real KeyWay sign-in |
+| Browser wallet (CKB KeyWay) hand-off | working through the KeyWay React SDK (registered app ID, see [docs/keyway-handoff.md](docs/keyway-handoff.md)). Real-browser test on 4 Dec: signed in, opened a channel, payment held at 10:50 WAT. Copy-invoice fallback always works; a local "Pay with test node" helper is used for tests |
 | Mainnet | out of scope |
 
 Measured Fiber timings and hold-timeout findings: [docs/fiber-testnet-findings.md](docs/fiber-testnet-findings.md).
@@ -69,15 +72,19 @@ npm install
 npm run dev
 ```
 
-- `/` freelancer home
+- `/` landing page
+- `/dashboard` freelancer dashboard: balance, held, pay links with statuses, client track record
 - `/new` create a pay link (optional milestones)
 - `/pay/[id]` client: pay, approve, or report a problem
 - `/p/[id]` freelancer: waiting, held, received, or disputed
 - `/cash-out` mocked cash-out
-- `/review` v1 manual dispute review
+- `/r/[id]` receipt / proof of payment
+- `/review` v1 manual dispute review (needs `HANDED_REVIEW_KEY` when set)
 - `GET /api/health` reports whether the server can reach the Fiber node
 
 To exercise escrow against a second local node, set `FIBER_PAYER_RPC_URL` and `ALLOW_TEST_PAY=true`, then run `node scripts/e2e-escrow.mjs` while the app is running.
+
+Switching to RUSD: set `NEXT_PUBLIC_HANDED_ASSET=rusd`. Invoices then carry the RUSD xUDT type script (8 decimals, Stable++ testnet values by default; override with `RUSD_*`), and amounts display in dollars. Operations, restarts and deployment: [docs/operations.md](docs/operations.md).
 
 ## Credits
 

@@ -3,18 +3,25 @@ import { createLinks } from "@/lib/escrow";
 import { ensureFreelancer } from "@/lib/session";
 import { ALLOW_TEST_PAY, FEE_RATE, FREE_COUNT, RELEASE_WINDOW_MS } from "@/lib/config";
 import { publicLink, readStore } from "@/lib/store";
+import { clientStats } from "@/lib/escrow";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const freelancer = await ensureFreelancer();
-  const links = readStore()
+  const store = (await readStore());
+  const links = store
     .links.filter((l) => l.freelancerId === freelancer.id)
     .map(publicLink)
     .sort((a, b) => b.createdAt - a.createdAt);
+  // Track record of each client who has paid this freelancer (local stats, v1).
+  const seen: string[] = [];
+  for (const l of [...links].reverse()) if (l.clientId && !seen.includes(l.clientId)) seen.push(l.clientId);
+  const clients = seen.map((id, i) => ({ label: `Client ${i + 1}`, ...clientStats(store, id) }));
   return Response.json({
     freelancer,
     links,
+    clients,
     settings: {
       feeRate: FEE_RATE,
       freeCount: FREE_COUNT,

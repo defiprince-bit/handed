@@ -38,7 +38,25 @@ Three hold invoices were paid and left held on 4 Dec (09:10–09:18 WAT). The TL
 | C | 4 days | 176 h (~7.3 days) |
 
 - Case A was still held (`Received`, payer `Inflight`) after its 5-minute invoice expiry passed: invoice expiry does not cut a hold short once paid.
-- From the v0.10.1 source, a received hold is removed somewhat before the TLC expiry (a safety window tied to the commitment delay). Actual timeout moments are still being observed; B is due first, around 5 Dec 09:10 WAT at the latest.
+- From the v0.10.1 source, a received hold is removed somewhat before the TLC expiry (a safety window tied to the commitment delay).
+
+### What actually happened to the 24 h hold (case B), observed 5 Dec 2026
+
+Case B was paid Fri 4 Dec 09:10:38 WAT, so its lock limit (TLC expiry) was about Sat 5 Dec 09:10 WAT.
+
+| When (WAT) | What | Source |
+| --- | --- | --- |
+| Sat 5 Dec 06:31:59 | The upstream peer (bracer) **force-closed** our hub's only channel. Its commitment transaction is in block 23284141. That was about 2 h 39 min before B's lock limit. | CKB testnet, transactions on the channel's funding lock |
+| Sat 5 Dec 08:10:41 | Hub log: "Removing expired tlc 6", then "inactive for a time, shutting down it forcefully". Our own close transaction was rejected because bracer's close already spent the funding cell. | hub `fnn.log` (07:10:41Z) |
+| Sat 5 Dec 09:18:20 | Payer side reported B as `Failed` ("no path found"), right after our watchdog reconnected it. The payer only learned once it was back online. | `holds.log` |
+
+The hold did not quietly expire inside the channel. Before the lock limit, the peer forwarding the payment force-closed the **whole channel** so it could settle on-chain. Every other held payment in that channel went on-chain too: A, C and the KeyWay test link `1d9039c1e2638fa9`, which was paid 4 Dec 10:50:52 WAT and is due for auto-release Sun 6 Dec 10:50 WAT. The hub still shows those invoices as `Received`. The channel shows `Closed` with `UNCOOPERATIVE_REMOTE|WAITING_ONCHAIN_SETTLEMENT`.
+
+What this means for Handed:
+- A hold must be settled or cancelled **well before** its TLC expiry. If not, the peer closes the channel, and every other escrow in it is affected. Handed's 48 h window inside a 176 h TLC expiry (4-day `final_expiry_delta`) leaves about 128 h of margin.
+- Long-running test holds should go on a separate channel from live escrows.
+- Peers drop and don't reconnect by themselves, so the box runs a watchdog (see `docs/operations.md`).
+- After the close, the hub opened a new public channel to bracer (1,000 CKB, Sat 5 Dec 09:20 WAT; ChannelReady with 900 local / 150 remote at 09:21 WAT). The end-to-end tests below ran on it.
 - Implication: set `final_expiry_delta` explicitly on every escrow invoice and keep the auto-release window well inside it.
 
 ## Stable++ faucet (inspected 4 Dec 2026, 09:23 WAT)
@@ -62,3 +80,14 @@ End-to-end against the Handed app + the same testnet CKB stand-in route (payer �
 | Pay → hold → auto-release after an 8 s test window | released (`auto`) after 9.6 s total; the window started at pay and lasted 8 s as set. |
 
 Production links use a 48-hour review window and a 4-day `final_expiry_delta` / invoice expiry.
+
+## App escrow paths, rerun 5 Dec 2026 (09:27 WAT, new hub channel, 1 testnet CKB per payment)
+
+| Path | Result |
+| --- | --- |
+| Approve | held 1,061 ms after paying; released by the client's approval; network fee 0.002001 CKB, paid by the client |
+| Dispute → refund | held, disputed with a reason, refunded after review; 1,492 ms from paying to refunded |
+| Auto-release (8 s test window) | released automatically 9.6 s after paying |
+| Milestones (3 × 1 CKB, three separate hold invoices) | all three held 3.9 s after paying them one by one; #1 approved, #2 disputed and refunded, #3 auto-released |
+| Guards | the freelancer's own browser and an unrelated browser are both refused when they try to approve |
+| Client track record | paid 7, approved 3, disputed 2, auto-released 2, refunded 2, matching the payments above |
