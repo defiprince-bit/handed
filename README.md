@@ -58,6 +58,7 @@ Client (browser wallet)      Handed server                     Freelancer (brows
 | Landing page and freelancer dashboard | working |
 | Asset | **Testnet CKB, stand-in for RUSD** (the Stable++ faucet needs a JoyID browser wallet; we have not claimed RUSD yet) |
 | Cash-out to a local bank | **mocked**, labelled "coming later" |
+| "Pay from any Fiber wallet" (QR code of the hold invoice + Copy; the page polls the same way) | working |
 | Browser wallet (CKB KeyWay) hand-off | working through the KeyWay React SDK (registered app ID, see [docs/keyway-handoff.md](docs/keyway-handoff.md)). Real-browser test on 4 Dec: signed in, opened a channel, payment held at 10:50 WAT. Copy-invoice fallback always works; a local "Pay with test node" helper is used for tests |
 | Hosted site through the relay (no inbound port on the node box) | working locally end to end (6 paths); hosted preview waiting on a database token |
 | Mainnet | out of scope |

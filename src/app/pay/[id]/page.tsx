@@ -10,6 +10,7 @@ import { formatAmount, formatWat } from "@/lib/money";
 import type { PublicLink } from "@/lib/store";
 
 const KeyWayPay = dynamic(() => import("@/components/keyway-pay"), { ssr: false });
+const AnyWalletPay = dynamic(() => import("@/components/any-wallet-pay"), { ssr: false });
 const keywayOn = Boolean(process.env.NEXT_PUBLIC_KEYWAY_APP_ID);
 
 export default function PayPage() {
@@ -22,7 +23,6 @@ export default function PayPage() {
   const [testPayOn, setTestPayOn] = useState(false);
   const [walletFee, setWalletFee] = useState<string | null>(null);
   const onFee = useCallback((f: string | null) => setWalletFee(f), []);
-  const [copied, setCopied] = useState(false);
 
   // Remember this browser as the payer, for the client track record.
   useEffect(() => {
@@ -78,24 +78,7 @@ export default function PayPage() {
           {keywayOn && (
             <KeyWayPay invoice={link.invoiceAddress} amount={link.amount} onFee={onFee} onSent={() => setMsg(null)} />
           )}
-          <button
-            className="btn btn-ghost"
-            type="button"
-            onClick={async () => {
-              await navigator.clipboard.writeText(link.invoiceAddress);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            }}
-          >
-            {copied ? "Copied" : "Copy invoice"}
-          </button>
-          <p className="quiet">
-            Prefer another wallet? Copy the invoice and paste it into{" "}
-            <a className="underline" href="https://ckbkeyway.dev/app" target="_blank" rel="noreferrer">
-              CKB KeyWay
-            </a>{" "}
-            (Pay an invoice) or any Fiber testnet wallet.
-          </p>
+          <AnyWalletPay invoice={link.invoiceAddress} />
           {testPayOn && (
             <button
               className="btn"

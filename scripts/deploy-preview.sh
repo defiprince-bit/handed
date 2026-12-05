@@ -13,8 +13,15 @@ DB_TOKEN=$(get HANDED_DB_TOKEN "$NODE_DIR/relay.env")
 case "$DB_URL" in libsql://*) ;; *) echo "relay.env needs a hosted HANDED_DB_URL (libsql://...)" >&2; exit 1;; esac
 [ -n "$DB_TOKEN" ] || { echo "relay.env has no HANDED_DB_TOKEN" >&2; exit 1; }
 KEYWAY_ID=$(get NEXT_PUBLIC_KEYWAY_APP_ID .env.local)
-[ -d .vercel ] || vercel link --yes --project use-handed > /dev/null
-vercel deploy --yes \
+# A brand-new Vercel project makes its first deployment production, whatever the flags.
+# So the preview goes to its own project (handed-preview); the production project
+# (use-handed, the KeyWay-registered origin) is never deployed to by this script.
+PROJECT=${VERCEL_PREVIEW_PROJECT:-handed-preview}
+[ "$PROJECT" != "use-handed" ] || { echo "refusing to deploy a preview to the production project" >&2; exit 1; }
+[ -d .vercel ] || vercel link --yes --project "$PROJECT" > /dev/null
+# link may write VERCEL_OIDC_TOKEN into .env.local; drop it again
+sed -i '/^VERCEL_OIDC_TOKEN=/d' .env.local 2>/dev/null || true
+vercel deploy --yes --environment preview \
   -e HANDED_FIBER=relay \
   -e HANDED_STORE=db \
   -e HANDED_DB_URL="$DB_URL" \
