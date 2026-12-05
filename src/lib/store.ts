@@ -39,6 +39,8 @@ export type LinkRecord = {
   settledAt?: number;
   refundedAt?: number;
   releaseKind?: "approved" | "auto" | "review";
+  /** Set when the hold-limit safety resolved the payment (released or refunded). */
+  closedBy?: "hold-limit";
 };
 
 export type Freelancer = { id: string; name: string; createdAt: number };
@@ -60,11 +62,10 @@ export type Store = {
 const DIR = path.join(process.cwd(), "data");
 const FILE = path.join(DIR, "store.json");
 
-// Where the store lives. Locally: data/store.json. On a serverless host (Vercel) the
-// filesystem doesn't persist, so HANDED_STORE_URL points at the store endpoint of
-// scripts/rpc-proxy.mjs on the node box, which serialises writes with a lock.
-const REMOTE = process.env.HANDED_STORE_URL ?? "";
-const REMOTE_TOKEN = process.env.HANDED_STORE_TOKEN ?? process.env.FIBER_RPC_TOKEN ?? "";
+// Where the store lives. Locally: data/store.json. With HANDED_STORE=db it is one JSON
+// document in the hosted libSQL database (Turso), written with a version check so the
+// site and the box worker never overwrite each other.
+const USE_DB = process.env.HANDED_STORE === "db";
 
 const empty = (): Store => ({ links: [], freelancers: [], clients: [] });
 
@@ -91,36 +92,46 @@ function save(s: Store) {
   cache = s;
 }
 
-async function remote<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${REMOTE}${path}`, {
-    method: body === undefined ? "GET" : "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${REMOTE_TOKEN}` },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    cache: "no-store",
+async function dbRead(): Promise<{ store: Store; ver: number | null }> {
+  const { db, ensureSchema } = await import("./db");
+  await ensureSchema();
+  const r = await db().execute({ sql: "SELECT v, ver FROM kv WHERE k = 'store'", args: [] });
+  if (!r.rows.length) return { store: empty(), ver: null };
+  return { store: normalise(JSON.parse(String(r.rows[0].v))), ver: Number(r.rows[0].ver) };
+}
+
+/** Writes only if nobody else wrote since we read. Returns false on a conflict. */
+async function dbWrite(s: Store, ver: number | null): Promise<boolean> {
+  const { db } = await import("./db");
+  const v = JSON.stringify(s);
+  if (ver === null) {
+    const r = await db().execute({ sql: "INSERT OR IGNORE INTO kv (k, v, ver) VALUES ('store', ?, 1)", args: [v] });
+    return r.rowsAffected === 1;
+  }
+  const r = await db().execute({
+    sql: "UPDATE kv SET v = ?, ver = ver + 1 WHERE k = 'store' AND ver = ?",
+    args: [v, ver],
   });
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(`store ${path}: ${data.error ?? res.status}`);
-  return data;
+  return r.rowsAffected === 1;
 }
 
 export function withStore<T>(fn: (s: Store) => T | Promise<T>): Promise<T> {
   const run = queue.then(async () => {
-    if (!REMOTE) {
+    if (!USE_DB) {
       const s = load();
       const result = await fn(s);
       save(s);
       return result;
     }
-    const tx = await remote<{ lock: string; store: Store | null }>("/tx/begin", {});
-    try {
-      const s = normalise(tx.store);
-      const result = await fn(s);
-      await remote("/tx/commit", { lock: tx.lock, store: s });
-      return result;
-    } catch (e) {
-      await remote("/tx/abort", { lock: tx.lock }).catch(() => undefined);
-      throw e;
+    // Optimistic concurrency: re-run on a conflict. Escrow steps are idempotent
+    // (they re-check the invoice before settling or cancelling), so a re-run is safe.
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const { store, ver } = await dbRead();
+      const result = await fn(store);
+      if (await dbWrite(store, ver)) return result;
+      await new Promise((r) => setTimeout(r, 50 + Math.random() * 150));
     }
+    throw new Error("Busy, please try again.");
   });
   queue = run.then(
     () => undefined,
@@ -131,9 +142,8 @@ export function withStore<T>(fn: (s: Store) => T | Promise<T>): Promise<T> {
 
 /** Read-only snapshot of the store. */
 export async function readStore(): Promise<Store> {
-  if (!REMOTE) return load();
-  const data = await remote<{ store: Store | null }>("/");
-  return normalise(data.store);
+  if (!USE_DB) return load();
+  return (await dbRead()).store;
 }
 
 export function clientRecord(s: Store, id: string): Client {

@@ -1,0 +1,6 @@
+# Never upload local secrets or the local payment store (it can hold invoice preimages).
+.env*
+!.env.example
+data
+.next
+node_modules

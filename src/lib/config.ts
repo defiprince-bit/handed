@@ -10,6 +10,11 @@ export const INVOICE_EXPIRY_SECONDS = Number(
 );
 export const DEFAULT_NAME = process.env.HANDED_NAME ?? "Amara";
 export const ALLOW_TEST_PAY = process.env.ALLOW_TEST_PAY === "true";
+/** Short review windows for tests (always on with ALLOW_TEST_PAY; HANDED_TEST_WINDOWS for a preview). */
+export const ALLOW_TEST_WINDOWS = ALLOW_TEST_PAY || process.env.HANDED_TEST_WINDOWS === "true";
+/** Resolve a held payment this long before its hold limit (final_expiry_delta). */
+export const HOLD_SAFETY_MARGIN_MS =
+  Number(process.env.HANDED_HOLD_SAFETY_MARGIN_HOURS ?? "24") * 60 * 60 * 1000;
 
 export const feeMillionths = () => BigInt(Math.round(FEE_RATE * 1_000_000));
 

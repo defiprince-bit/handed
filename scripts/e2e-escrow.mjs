@@ -1,10 +1,15 @@
 #!/usr/bin/env node
 // End-to-end escrow paths against a running Handed server + local Fiber nodes.
+// HANDED_URL: the site to test. E2E_PAYER_RPC: pay each invoice from that Fiber node
+// directly (for a hosted site, which has no test-pay route to the box's payer node).
+// VERCEL_BYPASS: protection-bypass secret for a protected Vercel preview (never printed).
 const BASE = process.env.HANDED_URL ?? "http://127.0.0.1:3000";
+const PAYER = process.env.E2E_PAYER_RPC;
 
 async function req(path, { method = "GET", body, jar } = {}) {
   const headers = { Accept: "application/json" };
   if (process.env.HANDED_REVIEW_KEY) headers["x-review-key"] = process.env.HANDED_REVIEW_KEY;
+  if (process.env.VERCEL_BYPASS) headers["x-vercel-protection-bypass"] = process.env.VERCEL_BYPASS;
   if (body) headers["Content-Type"] = "application/json";
   if (jar) headers.cookie = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
   const res = await fetch(BASE + path, {
@@ -21,6 +26,21 @@ async function req(path, { method = "GET", body, jar } = {}) {
   const data = await res.json();
   if (!res.ok) throw new Error(`${method} ${path}: ${data.error ?? res.status}`);
   return data;
+}
+
+async function pay(id, jar) {
+  if (!PAYER) return req(`/api/links/${id}/pay-test`, { method: "POST", jar });
+  // Same as the pay page: note this browser as the payer, then pay the invoice.
+  await req(`/api/links/${id}/client`, { method: "POST", jar });
+  const { link } = await req(`/api/links/${id}`, { jar });
+  const res = await fetch(PAYER, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "send_payment", params: [{ invoice: link.invoiceAddress }] }),
+  });
+  const body = await res.json();
+  if (body.error) throw new Error(`send_payment: ${body.error.message}`);
+  return body.result;
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -47,6 +67,16 @@ const client = new Map();
 const health = await req("/api/health");
 if (!health.ok || !health.testPay) throw new Error("server/fiber/test pay not ready: " + JSON.stringify(health));
 
+// 0. how long until a new pay link has its invoice (create request round trip), 5 samples
+const createMs = [];
+for (let i = 0; i < 5; i++) {
+  const t = Date.now();
+  const r = await req("/api/links", { method: "POST", jar: freelancer, body: { amount: 1, note: "e2e latency" } });
+  if (!r.links[0].invoiceAddress) throw new Error("no invoice");
+  createMs.push(Date.now() - t);
+}
+log({ path: "create-link-latency", ms: createMs });
+
 // 1. create + pay + approve
 const created1 = await req("/api/links", {
   method: "POST",
@@ -55,7 +85,7 @@ const created1 = await req("/api/links", {
 });
 const a = created1.links[0];
 const t1 = Date.now();
-await req(`/api/links/${a.id}/pay-test`, { method: "POST", jar: client });
+await pay(a.id, client);
 await waitStatus(a.id, ["held"], freelancer);
 const tHeld1 = Date.now() - t1;
 await req(`/api/links/${a.id}/approve`, { method: "POST", jar: client });
@@ -78,7 +108,7 @@ const created2 = await req("/api/links", {
 });
 const b = created2.links[0];
 const t2 = Date.now();
-await req(`/api/links/${b.id}/pay-test`, { method: "POST", jar: client });
+await pay(b.id, client);
 await waitStatus(b.id, ["held"], freelancer);
 await req(`/api/links/${b.id}/dispute`, {
   method: "POST",
@@ -105,7 +135,7 @@ const created3 = await req("/api/links", {
 });
 const c = created3.links[0];
 const t3 = Date.now();
-await req(`/api/links/${c.id}/pay-test`, { method: "POST", jar: client });
+await pay(c.id, client);
 await waitStatus(c.id, ["held"], freelancer);
 const auto = await waitStatus(c.id, ["released"], freelancer, 30000);
 log({
@@ -128,7 +158,7 @@ if (job.links.length !== 3) throw new Error("expected 3 milestone links");
 if (new Set(job.links.map((l) => l.paymentHash)).size !== 3) throw new Error("milestones share a payment hash");
 if (!job.links.every((l) => l.jobId && l.jobId === m1.jobId)) throw new Error("milestones not grouped in one job");
 const tm = Date.now();
-for (const m of job.links) await req(`/api/links/${m.id}/pay-test`, { method: "POST", jar: client });
+for (const m of job.links) await pay(m.id, client);
 for (const m of job.links) await waitStatus(m.id, ["held"], freelancer);
 const allHeldMs = Date.now() - tm;
 await req(`/api/links/${m1.id}/approve`, { method: "POST", jar: client });
@@ -149,7 +179,7 @@ log({
 
 // 5. guards: the freelancer can't approve their own payment; another browser can't approve the client's.
 const g = (await req("/api/links", { method: "POST", jar: freelancer, body: { amount: 1, note: "e2e guards" } })).links[0];
-await req(`/api/links/${g.id}/pay-test`, { method: "POST", jar: client });
+await pay(g.id, client);
 await waitStatus(g.id, ["held"], freelancer);
 const refused = async (jar) => {
   try {

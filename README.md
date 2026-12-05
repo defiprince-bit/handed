@@ -43,6 +43,7 @@ Client (browser wallet)      Handed server                     Freelancer (brows
 
 - We run our own Fiber node (v0.10.1, testnet). Its JSON-RPC stays on the server (`src/lib/fiber.ts`) and is never exposed to the browser.
 - Invoice status is verified server-side.
+- Hosted site (Vercel): relay mode. The site never calls the node; it writes invoice jobs to a hosted Turso (libSQL) database and a relay worker on the node box polls it, runs only invoice methods on the hub and writes results back. Auto-release and the hold-limit safety (settle or cancel 24 h before a hold's limit) run on that worker. Details: [docs/operations.md](docs/operations.md).
 
 ## What works and what's mocked
 
@@ -58,6 +59,7 @@ Client (browser wallet)      Handed server                     Freelancer (brows
 | Asset | **Testnet CKB, stand-in for RUSD** (the Stable++ faucet needs a JoyID browser wallet; we have not claimed RUSD yet) |
 | Cash-out to a local bank | **mocked**, labelled "coming later" |
 | Browser wallet (CKB KeyWay) hand-off | working through the KeyWay React SDK (registered app ID, see [docs/keyway-handoff.md](docs/keyway-handoff.md)). Real-browser test on 4 Dec: signed in, opened a channel, payment held at 10:50 WAT. Copy-invoice fallback always works; a local "Pay with test node" helper is used for tests |
+| Hosted site through the relay (no inbound port on the node box) | working locally end to end (6 paths); hosted preview waiting on a database token |
 | Mainnet | out of scope |
 
 Measured Fiber timings and hold-timeout findings: [docs/fiber-testnet-findings.md](docs/fiber-testnet-findings.md).

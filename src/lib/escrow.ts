@@ -1,7 +1,9 @@
 import { randomBytes, createHash } from "crypto";
 import {
   ALLOW_TEST_PAY,
+  ALLOW_TEST_WINDOWS,
   FINAL_EXPIRY_DELTA_MS,
+  HOLD_SAFETY_MARGIN_MS,
   INVOICE_EXPIRY_SECONDS,
   RELEASE_WINDOW_MS,
 } from "./config";
@@ -11,12 +13,13 @@ import {
   getPayment,
   hasPayer,
   newHoldInvoice,
+  RELAY,
   sendPayment,
   settleInvoice,
   type Hex,
 } from "./fiber";
 import { landedCount, ourFeeShannons } from "./fees";
-import { clientRecord, publicLink, withStore, type LinkRecord, type PublicLink } from "./store";
+import { clientRecord, publicLink, readStore, withStore, type LinkRecord, type PublicLink } from "./store";
 
 function newPreimage(): { preimage: Hex; paymentHash: Hex } {
   const raw = randomBytes(32);
@@ -40,7 +43,7 @@ export async function createLinks(opts: {
   const parts = Math.max(1, Math.min(12, Math.floor(opts.milestones ?? 1)));
   if (opts.amountShannons <= 0n) throw new Error("Enter an amount greater than zero.");
   const windowMs =
-    opts.releaseWindowMs && ALLOW_TEST_PAY ? opts.releaseWindowMs : RELEASE_WINDOW_MS;
+    opts.releaseWindowMs && ALLOW_TEST_WINDOWS ? opts.releaseWindowMs : RELEASE_WINDOW_MS;
   const jobId = parts > 1 ? id() : undefined;
   const share = opts.amountShannons / BigInt(parts);
   const remainder = opts.amountShannons - share * BigInt(parts);
@@ -113,6 +116,22 @@ export async function syncLink(linkId: string): Promise<PublicLink | null> {
         const released = link.releaseKind === "auto";
         if (released && link.clientId) clientRecord(s, link.clientId).autoReleased += 1;
       }
+      // Hold-limit safety: a payment still held near its limit is resolved before the
+      // upstream peer would force-close the channel (seen on testnet, 5 Dec 2026).
+      // A payment still in review is refunded; a plain held one is released.
+      if (pastSafetyDeadline(link)) {
+        if (link.status === "disputed") {
+          if (inv.status === "Received") await cancelInvoice(link.paymentHash as Hex);
+          link.status = "refunded";
+          link.refundedAt = Date.now();
+          link.closedBy = "hold-limit";
+          if (link.clientId) clientRecord(s, link.clientId).refunded += 1;
+        } else if (link.status === "held") {
+          await releaseLocked(link, "auto");
+          link.closedBy = "hold-limit";
+          if (link.clientId) clientRecord(s, link.clientId).autoReleased += 1;
+        }
+      }
     } catch (e) {
       // Keep the last known status if the node is briefly unreachable.
       console.error("syncLink", linkId, e);
@@ -121,17 +140,48 @@ export async function syncLink(linkId: string): Promise<PublicLink | null> {
   });
 }
 
-export async function tickAutoRelease(): Promise<number> {
-  const due = (await withStore((s) =>
-    s.links.filter((l) => l.status === "held" && Date.now() >= (l.heldUntil ?? 0)).map((l) => l.id),
-  )) as unknown as string[];
-  // withStore returns the array; typings are fine
-  let n = 0;
-  for (const id of due as string[]) {
-    const after = await syncLink(id);
-    if (after?.status === "released") n += 1;
+/** Hold-limit safety deadline: paid time + final_expiry_delta − margin (default 24 h). */
+export function safetyDeadline(link: LinkRecord): number | null {
+  if (!link.paidAt) return null;
+  return link.paidAt + FINAL_EXPIRY_DELTA_MS - HOLD_SAFETY_MARGIN_MS;
+}
+
+function pastSafetyDeadline(link: LinkRecord): boolean {
+  const d = safetyDeadline(link);
+  return d != null && Date.now() >= d && (link.status === "held" || link.status === "disputed");
+}
+
+/**
+ * One escrow sweep, run by the box worker every second (and by /api/jobs/tick locally).
+ * Reads the store, checks each live link's invoice on the node, and only writes when a
+ * link actually changes: paid → held, auto-release, expiry, or the hold-limit safety.
+ */
+export async function tickEscrow(): Promise<{ checked: number; changed: number }> {
+  const s = await readStore();
+  const live = s.links.filter((l) => l.status === "open" || l.status === "held" || l.status === "disputed");
+  let changed = 0;
+  for (const l of live) {
+    let due = false;
+    if (l.status === "held" && Date.now() >= (l.heldUntil ?? 0)) due = true;
+    if (pastSafetyDeadline(l)) due = true;
+    if (!due && l.status === "open") {
+      try {
+        const inv = await getInvoice(l.paymentHash as Hex);
+        due = inv.status !== "Open";
+      } catch (e) {
+        console.error("tickEscrow getInvoice", l.id, e);
+      }
+    }
+    if (!due) continue;
+    const before = l.status;
+    const after = await syncLink(l.id);
+    if (after && after.status !== before) changed += 1;
   }
-  return n;
+  return { checked: live.length, changed };
+}
+
+export async function tickAutoRelease(): Promise<number> {
+  return (await tickEscrow()).changed;
 }
 
 async function releaseLocked(link: LinkRecord, kind: "approved" | "auto" | "review") {
@@ -271,6 +321,11 @@ export async function estimateNetworkFee(invoiceAddress: string): Promise<string
 }
 
 export async function getPublic(linkId: string): Promise<PublicLink | null> {
+  // Relay mode: the site never talks to the node; the box worker keeps statuses current.
+  if (RELAY) {
+    const link = (await readStore()).links.find((l) => l.id === linkId);
+    return link ? publicLink(link) : null;
+  }
   return syncLink(linkId);
 }
 

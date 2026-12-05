@@ -1,7 +1,7 @@
 import { dollarsToShannons } from "@/lib/money";
 import { createLinks } from "@/lib/escrow";
 import { ensureFreelancer } from "@/lib/session";
-import { ALLOW_TEST_PAY, FEE_RATE, FREE_COUNT, RELEASE_WINDOW_MS } from "@/lib/config";
+import { ALLOW_TEST_WINDOWS, FEE_RATE, FREE_COUNT, RELEASE_WINDOW_MS } from "@/lib/config";
 import { publicLink, readStore } from "@/lib/store";
 import { clientStats } from "@/lib/escrow";
 
@@ -50,7 +50,7 @@ export async function POST(req: Request) {
       note: body.note?.trim() || undefined,
       milestones: body.milestones,
       releaseWindowMs:
-        ALLOW_TEST_PAY && body.releaseWindowSeconds
+        ALLOW_TEST_WINDOWS && body.releaseWindowSeconds
           ? Number(body.releaseWindowSeconds) * 1000
           : undefined,
     });
