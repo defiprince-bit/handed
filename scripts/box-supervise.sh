@@ -23,7 +23,7 @@ while true; do
     now=$(date +%s); last=$(cat .tunnel-last-try 2>/dev/null || echo 0)
     if [ $((now - last)) -ge 900 ]; then
       echo "$now" > .tunnel-last-try; log "starting cloudflared quick tunnel"
-      nohup ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8300 > tunnel.log 2>&1 &
+      nohup ./cloudflared tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:8300 > tunnel.log 2>&1 &
     fi
   fi
   if [ -f tunnel.log ]; then
