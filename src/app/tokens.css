@@ -1,0 +1,192 @@
+/* Landed design tokens
+   Extracted from mocks/src/app-v2.src.html and mocks/src/landing-v2.src.html.
+   Dark is the default app theme. Landing is a light hero over a dark lower section.
+   These are the visual source of truth — implement them, don’t invent a second palette. */
+
+:root {
+  /* Brand (same in both themes) */
+  --purple: #8B5CF6;
+  --violet: #A78BFA;
+  --lilac: #C4B5FD;
+  --deep: #6A3BE0;
+  --glow: #E3D9FF;
+  --violet-black: #120E1A;
+  --ink: #1A1230;
+  --lockup-dark-1: #E3D9FF;
+  --lockup-dark-2: #9468F8;
+  --lockup-light-1: #8B5CF6;
+  --lockup-light-2: #6A3BE0;
+
+  /* Type */
+  --font-sans: "Inter", "InterUI", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Inter Tight", "ITight", "SF Pro Display", -apple-system, system-ui, sans-serif;
+  --font-num: "Space Grotesk", "SpaceG", "Inter Tight", "SF Pro Display", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --font-cond: "Barlow Condensed", "Barlow Cond", "Arial Narrow", Impact, sans-serif; /* landing tapes only */
+
+  --text-xs: 13px;   /* mono floor — never go smaller */
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 17px;
+  --text-xl: 20px;
+  --text-2xl: 27px;
+  --text-3xl: 31px;
+  --text-4xl: 40px;
+  --text-hero: 68px;     /* mobile balance */
+  --text-hero-lg: 78px;  /* landed amount / odo */
+  --text-display: clamp(3rem, 5.8vw, 5.4rem); /* landing headline */
+
+  --leading-tight: 0.96;
+  --leading-snug: 1.2;
+  --leading-body: 1.4;
+  --track-display: -0.052em;
+  --track-num: -0.045em;
+
+  /* Space (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 48px;
+  --space-10: 64px;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 26px;
+  --radius-2xl: 30px;
+  --radius-3xl: 34px; /* hero balance card, phone screen 41px, bezel 52px */
+  --radius-pill: 999px;
+  --radius-full: 50%;
+
+  /* Motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);          /* ease-out-soft, default */
+  --ease-pop: cubic-bezier(0.34, 1.5, 0.64, 1);    /* app land / coin bounce */
+  --ease-land: cubic-bezier(0.34, 1.35, 0.64, 1);  /* landing headline */
+  --ease-slide: cubic-bezier(0.5, 0.05, 0.2, 1);   /* slide-to-pay knob */
+  --duration-fast: 200ms;
+  --duration-mid: 380ms;
+  --duration-enter: 1.1s;  /* phone rise */
+  --duration-loop: 7s;     /* in-phone pay loop */
+  --delay-loop: 1.2s;      /* loop starts after the phone settles */
+
+  /* Layout */
+  --bp-desktop: 1024px;
+  --bp-rail-collapse: 1180px;
+  --app-max-mobile: 430px;
+  --lockup-height: 32px; /* in-app rail and mobile header */
+}
+
+/* Default / dark app theme */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #120E1A;
+  --page: #0C0912;
+  --s1: #1A1423;
+  --s2: #211A2D;
+  --s3: #2A2138;
+  --card: #1A1423;
+  --line: rgba(255, 255, 255, 0.08);
+  --txt: #F5F1FF;
+  --txt2: #D5CCEA;
+  --mut: #A097B8;
+  --mut2: #8E85A6;
+  --lk1: #E3D9FF;
+  --lk2: #9468F8;
+  --v3: #C4B5FD;
+  --neon: #B79CFF;
+  --rose: #E58A9F;
+  --rose-deep: #A8405A;
+  --glow-bg: rgba(139, 92, 246, 0.22);
+  --chip-fg: #D9CCFF;
+  --chip-bg: rgba(167, 139, 250, 0.14);
+  --chip-bd: rgba(167, 139, 250, 0.28);
+  --on-bg: #fff;
+  --on-fg: #120E1A;
+  --dim: rgba(9, 6, 14, 0.66);
+  --ph-fg: #DCCFFF;
+  --ph-bd: rgba(196, 181, 253, 0.6);
+  --ph-bg: rgba(167, 139, 250, 0.16);
+  --slide-bg: linear-gradient(180deg, #241B33, #1A1423);
+  --slide-fg: #E9E1FF;
+  --slide-bd: rgba(255, 255, 255, 0.1);
+  --rail: rgba(14, 10, 21, 0.7);
+  --statusbar: #fff;
+  --shadow: 0 24px 50px -30px rgba(0, 0, 0, 0.7);
+  --inset: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --page-bg:
+    radial-gradient(900px 500px at 50% -10%, #2B1A4D, transparent 70%),
+    #0C0912;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #F4EFFD;
+  --page: #EDE6FB;
+  --s1: #FAF8FF;
+  --s2: #FFFFFF;
+  --s3: #EEE7FC;
+  --card: #FFFFFF;
+  --line: rgba(76, 45, 170, 0.12);
+  --txt: #1A1230;
+  --txt2: #4A4166;
+  --mut: #5E5578;
+  --mut2: #6F6688;
+  --lk1: #8B5CF6;
+  --lk2: #6A3BE0;
+  --v3: #5B31D6;
+  --neon: #6A3BE0;
+  --rose: #B03A57;
+  --rose-deep: #A8405A;
+  --glow-bg: rgba(139, 92, 246, 0.26);
+  --chip-fg: #4B27BC;
+  --chip-bg: rgba(139, 92, 246, 0.1);
+  --chip-bd: rgba(139, 92, 246, 0.3);
+  --on-bg: #1A1230;
+  --on-fg: #fff;
+  --dim: rgba(36, 22, 78, 0.46);
+  --ph-fg: #4B27BC;
+  --ph-bd: rgba(106, 59, 224, 0.5);
+  --ph-bg: rgba(139, 92, 246, 0.1);
+  --slide-bg: linear-gradient(180deg, #FFFFFF, #F1EBFD);
+  --slide-fg: #3B1FA3;
+  --slide-bd: rgba(110, 70, 220, 0.22);
+  --rail: rgba(255, 255, 255, 0.62);
+  --statusbar: #120E1A;
+  --shadow: 0 24px 50px -30px rgba(80, 48, 180, 0.5);
+  --inset: inset 0 1px 0 #fff;
+  --page-bg:
+    radial-gradient(1000px 560px at 50% -12%, #DCCBFF, transparent 70%),
+    #EDE6FB;
+}
+
+/* Landing page (not a full theme toggle — light hero, aubergine lower section) */
+.landing-root {
+  --ink: #120E1A;
+  --aub: #17111F;
+  --aub-2: #1E1629;
+  --mist: #F4F1FB;
+  --mist-2: #EDE7F9;
+  --dust: #D9CCF3;
+  --muted: #6B6479;
+  --vtext: #5B31D6;
+  --hair: rgba(18, 14, 26, 0.10);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid #C4B5FD;
+  outline-offset: 2px;
+}

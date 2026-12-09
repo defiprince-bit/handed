@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Amount, ClientRecord, FeeRows, Milestone, MilestoneList, OfflineNote, Shell, statusCopy } from "@/components/ui";
 import { useLink } from "@/components/use-link";
+import { Countdown } from "@/components/trust";
 
 export default function FreelancerPaymentPage() {
   const { id } = useParams<{ id: string }>();
@@ -45,12 +46,12 @@ export default function FreelancerPaymentPage() {
         </Link>
       }
     >
-      <div className={`${received ? "card-dark rise" : "card"} `}>
+      <div className={`sheet mx-auto grid max-w-[560px] gap-3 ${received ? "rise" : ""}`}>
         <Milestone link={link} />
         {link.note && <p className="quiet mb-4">{link.note}</p>}
         {received ? (
           <>
-            <p className="mb-2 text-sm uppercase tracking-wide text-[var(--lilac)]">Received</p>
+            <p className="sh-title">Received</p>
             <Amount value={link.amount} />
             <FeeRows link={link} side="freelancer" />
           </>
@@ -58,6 +59,7 @@ export default function FreelancerPaymentPage() {
           <>
             <p className="quiet mb-3">{statusCopy(link, "freelancer")}</p>
             <Amount value={link.amount} />
+            {link.status === "held" && <Countdown until={link.heldUntil} name={link.freelancerName} who="freelancer" />}
             {(link.status === "held" || link.status === "disputed") && (
               <FeeRows link={link} side="freelancer" />
             )}

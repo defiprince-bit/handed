@@ -3,6 +3,18 @@ import type { PublicLink } from "@/lib/store";
 import { ASSET_LABEL } from "@/lib/display";
 import { formatAmount, formatDuration, formatWat } from "@/lib/money";
 
+export function Lockup() {
+  return (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/lockup-dark.svg" alt="Handed" className="lockup lockup-dark" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/lockup-light.svg" alt="Handed" className="lockup lockup-light" />
+    </>
+  );
+}
+
+/** Client-facing pages (pay, receipt, review): logo bar plus a centred body. */
 export function Shell({
   children,
   right,
@@ -11,20 +23,50 @@ export function Shell({
   right?: React.ReactNode;
 }) {
   return (
-    <div className="shell">
-      <header className="mb-8 flex items-center justify-between gap-4">
-        <Link href="/" className="wordmark">
-          Handed
+    <div className="client">
+      <header className="client-top">
+        <Link href="/" aria-label="Handed home">
+          <Lockup />
         </Link>
-        {right ?? (
-          <nav className="flex gap-2">
-            <Link href="/dashboard" className="btn btn-ghost">
-              Dashboard
-            </Link>
-          </nav>
-        )}
+        {right ?? <span className="chip">Testnet</span>}
       </header>
-      {children}
+      <main className="client-body">{children}</main>
+    </div>
+  );
+}
+
+const NAV = [
+  ["/dashboard", "Home"],
+  ["/", "About"],
+  ["/review", "Review"],
+] as const;
+
+/** Freelancer pages: left rail on desktop, bottom tabs on mobile. */
+export function AppShell({ children, current = "/dashboard" }: { children: React.ReactNode; current?: string }) {
+  return (
+    <div className="app">
+      <aside className="rail">
+        <Link href="/" className="lockup-wrap" aria-label="Handed home">
+          <Lockup />
+        </Link>
+        <nav className="nav">
+          {NAV.map(([href, label]) => (
+            <Link key={href} href={href} className="navlink" aria-current={href === current ? "page" : undefined}>
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <div className="sp" />
+        <p className="note">{ASSET_LABEL}. Testnet demo.</p>
+      </aside>
+      <main className="app-main">{children}</main>
+      <nav className="tabs mobile-only">
+        {NAV.map(([href, label]) => (
+          <Link key={href} href={href} aria-current={href === current ? "page" : undefined}>
+            {label}
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }
@@ -33,10 +75,25 @@ export function AssetLabel({ className = "" }: { className?: string }) {
   return <p className={`asset ${className}`}>{ASSET_LABEL}</p>;
 }
 
+/** Big number with muted decimals, e.g. 200.00 CKB. */
+export function BigAmount({ value, className = "" }: { value: string | bigint; className?: string }) {
+  const text = formatAmount(value);
+  const m = text.match(/^([^0-9]*)([0-9,]+)(\.[0-9]+)?\s*(.*)$/);
+  if (!m) return <div className={`big-amount ${className}`}>{text}</div>;
+  return (
+    <div className={`big-amount ${className}`}>
+      {m[1]}
+      {m[2]}
+      {m[3] && <span className="dec">{m[3]}</span>}
+      {m[4] && <span className="unit">{m[4]}</span>}
+    </div>
+  );
+}
+
 export function Amount({ value }: { value: string | bigint }) {
   return (
     <div>
-      <div className="amount">{formatAmount(value)}</div>
+      <BigAmount value={value} />
       <AssetLabel />
     </div>
   );
@@ -45,7 +102,7 @@ export function Amount({ value }: { value: string | bigint }) {
 export function FeeRows({ link, side }: { link: PublicLink; side: "freelancer" | "client" }) {
   if (side === "freelancer") {
     return (
-      <div className="mt-6">
+      <div className="rows mt-2">
         <div className="row">
           <span>Our fee</span>
           <span>
