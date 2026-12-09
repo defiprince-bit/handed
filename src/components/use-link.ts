@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { PublicLink } from "@/lib/store";
 
 export type MilestoneRow = { id: string; milestoneIndex?: number; amount: string; status: PublicLink["status"] };
+export type Fees = { rate: number; freeCount: number; windowHours: number };
 export type ClientStats = { paid: number; approved: number; disputed: number; autoReleased: number; refunded: number };
 
 export function useLink(id: string) {
@@ -12,12 +13,14 @@ export function useLink(id: string) {
   const [error, setError] = useState<string | null>(null);
   const [milestones, setMilestones] = useState<MilestoneRow[]>([]);
   const [client, setClient] = useState<ClientStats | null>(null);
+  const [freelancer, setFreelancer] = useState<ClientStats | null>(null);
+  const [fees, setFees] = useState<Fees | null>(null);
   // True while the server can't be reached (e.g. during a restart); polling keeps going.
   const [offline, setOffline] = useState(false);
 
   const refresh = useCallback(async () => {
     let res: Response;
-    let body: { error?: string; link?: PublicLink; networkFeeEstimate?: string | null; milestones?: MilestoneRow[]; client?: ClientStats | null };
+    let body: { error?: string; link?: PublicLink; networkFeeEstimate?: string | null; milestones?: MilestoneRow[]; client?: ClientStats | null; freelancer?: ClientStats; fees?: Fees };
     try {
       res = await fetch(`/api/links/${id}`, { cache: "no-store" });
       body = await res.json();
@@ -34,6 +37,8 @@ export function useLink(id: string) {
     setEstimate(body.networkFeeEstimate ?? null);
     setMilestones(body.milestones ?? []);
     setClient(body.client ?? null);
+    setFreelancer(body.freelancer ?? null);
+    setFees(body.fees ?? null);
     setError(null);
   }, [id]);
 
@@ -50,7 +55,7 @@ export function useLink(id: string) {
     return () => clearTimeout(t);
   }, [refresh]);
 
-  return { link, estimate, error, setLink, refresh, milestones, client, offline };
+  return { link, estimate, error, setLink, refresh, milestones, client, freelancer, fees, offline };
 }
 
 export async function postJson<T>(url: string, body?: unknown): Promise<T> {

@@ -1,4 +1,5 @@
 import { clientStats, estimateNetworkFee, getPublic } from "@/lib/escrow";
+import { FEE_RATE, FREE_COUNT, RELEASE_WINDOW_MS } from "@/lib/config";
 import { publicLink, readStore } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -20,5 +21,16 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
           return { id: p.id, milestoneIndex: p.milestoneIndex, amount: p.amount, status: p.status };
         })
     : [];
-  return Response.json({ link, networkFeeEstimate, milestones, client: clientStats(s, link.clientId) });
+  // The freelancer's own record across all their payments (shown to the client before paying).
+  const rec = s.links.find((l) => l.id === link.id);
+  const mine = rec ? s.links.filter((l) => l.freelancerId === rec.freelancerId) : [];
+  const freelancer = {
+    paid: mine.filter((l) => l.paidAt).length,
+    approved: mine.filter((l) => l.releaseKind === "approved").length,
+    disputed: mine.filter((l) => l.disputeReason).length,
+    autoReleased: mine.filter((l) => l.releaseKind === "auto").length,
+    refunded: mine.filter((l) => l.status === "refunded").length,
+  };
+  const fees = { rate: FEE_RATE, freeCount: FREE_COUNT, windowHours: RELEASE_WINDOW_MS / 3_600_000 };
+  return Response.json({ link, networkFeeEstimate, milestones, client: clientStats(s, link.clientId), freelancer, fees });
 }
