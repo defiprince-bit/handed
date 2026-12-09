@@ -1813,3 +1813,10 @@ button.pill.on {
   background: #ede6ff; color: #5b31d6; font: 600 13px/1 var(--font-sans); font-style: normal; white-space: nowrap; }
 .pay-row > .av { width: 40px; height: 40px; }
 @media (max-width: 720px) { .intro .from .av-resp { width: 40px !important; height: 40px !important; } }
+
+/* Avatar credit (CC BY 4.0), foot of app pages */
+.av-credit { margin: 28px auto 24px; padding: 0 20px; max-width: 1160px; text-align: center; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.app > .av-credit { grid-column: 2; }
+.client { display: flex; flex-direction: column; }
+.client > .av-credit { margin-top: auto; padding-top: 32px; }
+@media (max-width: 1023px) { .app > .av-credit { grid-column: 1; margin-bottom: 110px; } }

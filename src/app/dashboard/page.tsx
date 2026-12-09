@@ -120,7 +120,7 @@ export default function Dashboard() {
           <div className="pay-list">
             {shown.map((l) => (
               <Link key={l.id} href={`/p/${l.id}`} className="pay-row">
-                <Avatar name="Client" seed={l.id} role="client" size={40} ring={pairFor(l.status).ring} />
+                <Avatar name="Client" seed={l.clientId ? `client:${l.clientId}` : `link:${l.id}`} role="client" size={40} ring={pairFor(l.status).ring} />
                 <span>
                   <span className="who block">
                     {l.note ?? "Pay link"}

@@ -52,6 +52,25 @@ export function LandingFx() {
       cleanups.push(() => replay?.removeEventListener("click", play));
     }
 
+
+    // original phone hero: tapes are placed relative to the phone's top inside the stage
+    const hero = document.querySelector<HTMLElement>(".lv4 .hero");
+    const ph3 = hero;
+    const phone = ph3?.querySelector<HTMLElement>(".p3-phone");
+    if (ph3 && phone) {
+      const setPt = () => {
+        let y = 0; let e: HTMLElement | null = phone;
+        while (e && e !== hero) { y += e.offsetTop; e = e.offsetParent as HTMLElement | null; }
+        ph3.style.setProperty("--pt", `${y}px`);
+      };
+      setPt();
+      window.addEventListener("resize", setPt);
+      window.addEventListener("load", setPt);
+      document.fonts?.ready.then(setPt);
+      cleanups.push(() => { window.removeEventListener("resize", setPt); window.removeEventListener("load", setPt); });
+      ph3.querySelectorAll<HTMLElement>(".p3-trk").forEach((tr, i) => { tr.style.animationDelay = `${-i * 5.3}s`; });
+    }
+
     const acc = document.getElementById("acc");
     const onToggle = (e: Event) => {
       const t = e.target as HTMLDetailsElement;

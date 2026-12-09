@@ -74,7 +74,7 @@ export default function PayPage() {
         <section className="intro grid gap-5 content-start">
           <div>
             <div className="from">
-              <Avatar name={name} size={56} className="av-resp" />
+              <Avatar name={name} seed={`freelancer:${link.freelancerId}`} size={56} className="av-resp" />
               <span>
                 <b>{name}</b>
                 {link.milestoneTotal ? `Milestone ${link.milestoneIndex} of ${link.milestoneTotal}` : "is asking you to pay"}

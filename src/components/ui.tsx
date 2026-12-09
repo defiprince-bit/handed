@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { PublicLink } from "@/lib/store";
 import { ASSET_LABEL } from "@/lib/display";
 import { formatAmount, formatDuration, formatWat } from "@/lib/money";
-import { avatarSvg, type AvatarRing, type AvatarRole } from "@/lib/avatar";
+import { avatarUrl, type AvatarRing, type AvatarRole } from "@/lib/avatar-url";
 
 export function Lockup() {
   return (
@@ -16,6 +16,11 @@ export function Lockup() {
 }
 
 /** Client-facing pages (pay, receipt, review): logo bar plus a centred body. */
+/** CC BY 4.0 credit for the illustrated avatars (handoff 3b). Shown at the foot of app pages; the landing footer has it too. */
+function AvatarCredit() {
+  return <p className="av-credit">Avatars: Adventurer by Lisa Wischofsky, CC BY 4.0</p>;
+}
+
 export function Shell({
   children,
   right,
@@ -32,6 +37,7 @@ export function Shell({
         {right ?? <span className="chip">Testnet</span>}
       </header>
       <main className="client-body">{children}</main>
+      <AvatarCredit />
     </div>
   );
 }
@@ -61,6 +67,7 @@ export function AppShell({ children, current = "/dashboard" }: { children: React
         <p className="note">{ASSET_LABEL}. Testnet demo.</p>
       </aside>
       <main className="app-main">{children}</main>
+      <AvatarCredit />
       <nav className="tabs mobile-only">
         {NAV.map(([href, label]) => (
           <Link key={href} href={href} aria-current={href === current ? "page" : undefined}>
@@ -257,9 +264,14 @@ export function OfflineNote({ offline }: { offline: boolean }) {
   return <p className="quiet mt-4" role="status">Reconnecting to Handed… this page keeps trying on its own.</p>;
 }
 
-/** Initials avatar (design handoff section 3b). Freelancer = plain disc; client = dashed ring + person badge from 40px. */
+/** Illustrated avatar (design handoff section 3b, DiceBear Adventurer). Served by /api/avatar, which renders it on the server. */
 export function Avatar({ name, seed, size = 40, role = "freelancer", ring = "none", className = "" }: { name: string; seed?: string; size?: 24 | 32 | 40 | 56 | 72; role?: AvatarRole; ring?: AvatarRing; className?: string }) {
-  return <span className={`av ${className}`} style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: avatarSvg(name, { size, role, ring, seed }) }} />;
+  return (
+    <span className={`av ${className}`} style={{ width: size, height: size }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={avatarUrl({ name, seed, size, role, ring })} alt="" width={size} height={size} decoding="async" />
+    </span>
+  );
 }
 
 /** Pair pill and ring for a link status (handoff 3b: held amber, released green, in review rose, refunded grey). */
@@ -278,9 +290,9 @@ export function AvatarPair({ link }: { link: PublicLink }) {
   const { pill, ring } = pairFor(link.status);
   return (
     <div className="av-pair" aria-label={`Client and ${link.freelancerName}: ${pill}`}>
-      <Avatar name="Client" seed={link.id} role="client" size={56} ring={ring} />
+      <Avatar name="Client" seed={link.clientId ? `client:${link.clientId}` : `link:${link.id}`} role="client" size={56} ring={ring} />
       <span className="av-cn"><em>{pill}</em></span>
-      <Avatar name={link.freelancerName} size={56} ring={ring === "held" || ring === "review" || ring === "refunded" ? "none" : ring} />
+      <Avatar name={link.freelancerName} seed={`freelancer:${link.freelancerId}`} size={56} ring={ring === "held" || ring === "review" || ring === "refunded" ? "none" : ring} />
     </div>
   );
 }
