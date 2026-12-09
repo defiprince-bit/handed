@@ -137,8 +137,8 @@ const HEARTBEAT_FRESH_MS = 60_000;
 const HEARTBEAT_FILE = process.env.RELAY_HEARTBEAT_FILE ?? "";
 let lastDbOkAt = 0;
 function heartbeat() {
-  if (Date.now() - lastDbOkAt > HEARTBEAT_FRESH_MS) {
-    log(`heartbeat skipped: no successful database call for ${Math.round((Date.now() - lastDbOkAt) / 1000)} s`);
+  if (lastDbOkAt === 0 || Date.now() - lastDbOkAt > HEARTBEAT_FRESH_MS) {
+    log(lastDbOkAt === 0 ? "heartbeat skipped: no successful database call yet" : `heartbeat skipped: no successful database call for ${Math.round((Date.now() - lastDbOkAt) / 1000)} s`);
     return;
   }
   if (HEARTBEAT_FILE) {
