@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Amount, ClientRecord, FeeRows, Milestone, MilestoneList, OfflineNote, Shell, statusCopy } from "@/components/ui";
+import { Amount, AvatarPair, ClientRecord, FeeRows, Milestone, MilestoneList, OfflineNote, Shell, statusCopy } from "@/components/ui";
 import { useLink } from "@/components/use-link";
 import { Countdown } from "@/components/trust";
 
@@ -49,6 +49,7 @@ export default function FreelancerPaymentPage() {
       <div className={`sheet mx-auto grid max-w-[560px] gap-3 ${received ? "rise" : ""}`}>
         <Milestone link={link} />
         {link.note && <p className="quiet mb-4">{link.note}</p>}
+        {link.status !== "open" && <AvatarPair link={link} />}
         {received ? (
           <>
             <p className="sh-title">Received</p>

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getPublic } from "@/lib/escrow";
 import { ASSET_LABEL } from "@/lib/display";
 import { formatAmount, formatDuration, formatWat } from "@/lib/money";
-import { BigAmount, Shell, StatusPill } from "@/components/ui";
+import { AvatarPair, BigAmount, Shell, StatusPill } from "@/components/ui";
 import { PrintButton } from "./print-button";
 
 export const dynamic = "force-dynamic";
@@ -51,6 +51,7 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
             <p className="sh-title">Receipt</p>
             <StatusPill status={link.status} />
           </div>
+          <AvatarPair link={link} />
           <div className="center">
             <p className="quiet">To {link.freelancerName}</p>
             <BigAmount value={link.amount} />

@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { AssetLabel, BigAmount, HeldUntil, MilestoneList, OfflineNote, Shell, StatusPill, statusCopy } from "@/components/ui";
+import { Avatar, AvatarPair, AssetLabel, BigAmount, HeldUntil, MilestoneList, OfflineNote, Shell, StatusPill, statusCopy } from "@/components/ui";
 import { Countdown, FeePanel, NewToCrypto, SafetyBox } from "@/components/trust";
 import { postJson, useLink } from "@/components/use-link";
 import { formatAmount, formatWat } from "@/lib/money";
@@ -74,7 +74,7 @@ export default function PayPage() {
         <section className="intro grid gap-5 content-start">
           <div>
             <div className="from">
-              <span className="avatar">{name.slice(0, 1).toUpperCase()}</span>
+              <Avatar name={name} size={56} className="av-resp" />
               <span>
                 <b>{name}</b>
                 {link.milestoneTotal ? `Milestone ${link.milestoneIndex} of ${link.milestoneTotal}` : "is asking you to pay"}
@@ -118,6 +118,7 @@ export default function PayPage() {
               <span className="m">{fee ? `${formatAmount(fee)} · testnet` : "Shown when you pay"}</span>
             </div>
           </div>
+          {(link.status === "held" || link.status === "disputed" || link.status === "released" || link.status === "refunded") && <AvatarPair link={link} />}
           <div className="center">
             <p className="quiet">Total</p>
             <BigAmount value={link.amount} />

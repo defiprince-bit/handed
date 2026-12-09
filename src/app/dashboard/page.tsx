@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AppShell, AssetLabel, BigAmount, ClientRecord, StatusPill, type ClientRecordStats } from "@/components/ui";
+import { pairFor } from "@/components/ui";
+import { AppShell, Avatar, AssetLabel, BigAmount, ClientRecord, StatusPill, type ClientRecordStats } from "@/components/ui";
 import { timeLeft, useNow } from "@/components/trust";
 import type { PublicLink } from "@/lib/store";
 import { formatAmount, formatDuration, formatWat } from "@/lib/money";
@@ -119,7 +120,7 @@ export default function Dashboard() {
           <div className="pay-list">
             {shown.map((l) => (
               <Link key={l.id} href={`/p/${l.id}`} className="pay-row">
-                <span className="ic">{l.status === "released" ? "↙" : "◷"}</span>
+                <Avatar name="Client" seed={l.id} role="client" size={40} ring={pairFor(l.status).ring} />
                 <span>
                   <span className="who block">
                     {l.note ?? "Pay link"}

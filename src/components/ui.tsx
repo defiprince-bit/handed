@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { PublicLink } from "@/lib/store";
 import { ASSET_LABEL } from "@/lib/display";
 import { formatAmount, formatDuration, formatWat } from "@/lib/money";
+import { avatarSvg, type AvatarRing, type AvatarRole } from "@/lib/avatar";
 
 export function Lockup() {
   return (
@@ -254,4 +255,32 @@ export function ClientRecord({ stats, label = "Client track record" }: { stats: 
 export function OfflineNote({ offline }: { offline: boolean }) {
   if (!offline) return null;
   return <p className="quiet mt-4" role="status">Reconnecting to Handed… this page keeps trying on its own.</p>;
+}
+
+/** Initials avatar (design handoff section 3b). Freelancer = plain disc; client = dashed ring + person badge from 40px. */
+export function Avatar({ name, seed, size = 40, role = "freelancer", ring = "none", className = "" }: { name: string; seed?: string; size?: 24 | 32 | 40 | 56 | 72; role?: AvatarRole; ring?: AvatarRing; className?: string }) {
+  return <span className={`av ${className}`} style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: avatarSvg(name, { size, role, ring, seed }) }} />;
+}
+
+/** Pair pill and ring for a link status (handoff 3b: held amber, released green, in review rose, refunded grey). */
+export function pairFor(status: PublicLink["status"]): { pill: string; ring: AvatarRing } {
+  switch (status) {
+    case "held": return { pill: "Held", ring: "held" };
+    case "released": return { pill: "Released", ring: "ok" };
+    case "disputed": return { pill: "In review", ring: "review" };
+    case "refunded": return { pill: "Refunded", ring: "refunded" };
+    default: return { pill: "Waiting", ring: "none" };
+  }
+}
+
+/** Client and freelancer joined by a dashed connector with a status pill (held / released). */
+export function AvatarPair({ link }: { link: PublicLink }) {
+  const { pill, ring } = pairFor(link.status);
+  return (
+    <div className="av-pair" aria-label={`Client and ${link.freelancerName}: ${pill}`}>
+      <Avatar name="Client" seed={link.id} role="client" size={56} ring={ring} />
+      <span className="av-cn"><em>{pill}</em></span>
+      <Avatar name={link.freelancerName} size={56} ring={ring === "held" || ring === "review" || ring === "refunded" ? "none" : ring} />
+    </div>
+  );
 }

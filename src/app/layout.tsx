@@ -10,7 +10,7 @@ const barlow = Barlow_Condensed({ subsets: ["latin"], weight: ["800"], variable:
 
 export const metadata: Metadata = {
   title: "Handed",
-  description: "Send a link. Dollars land instantly. Pay links with escrow on the Fiber Network (testnet demo).",
+  description: "Send a link. Get paid for the work. Pay links with escrow on the Fiber Network (testnet demo).",
 };
 
 export const viewport: Viewport = {
