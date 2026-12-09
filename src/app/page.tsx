@@ -62,6 +62,7 @@ export default function Landing() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/landing/app-home-1440-dark.jpg" alt="The Handed dashboard (design preview, fictional names and figures)" />
           </div>
+          <p className="asset mt-3">Design preview. The names and figures in this picture are fictional.</p>
         </div>
       </section>
 
@@ -87,7 +88,7 @@ export default function Landing() {
           <h2>
             One link. <em>Four steps.</em>
           </h2>
-          <div className="l-steps mt-10">
+          <div className="l-steps four mt-10">
             {[
               ["01", "Create a link", "Enter the amount and what it’s for. Split a big job into milestones."],
               ["02", "Your client pays", "From a KeyWay wallet (email sign-in) or any Fiber wallet. No Handed account."],

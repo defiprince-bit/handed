@@ -24,11 +24,11 @@ const themeScript = `(function(){try{var q=new URLSearchParams(location.search).
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning>
+    <html lang="en" data-theme="dark" suppressHydrationWarning className={`${inter.variable} ${tight.variable} ${grotesk.variable} ${plex.variable} ${barlow.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className={`${inter.variable} ${tight.variable} ${grotesk.variable} ${plex.variable} ${barlow.variable} antialiased`}>
+      <body className="antialiased">
         {children}
       </body>
     </html>

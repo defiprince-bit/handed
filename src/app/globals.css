@@ -1780,3 +1780,24 @@ button.pill.on {
 .sheet .countdown span {
   color: #6b6479;
 }
+
+.intro .safety li,
+.intro .fee-panel li {
+  display: list-item;
+}
+.intro .safety li i {
+  display: inline;
+}
+@media (min-width: 800px) {
+  .l-steps.four {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.l-dark .fee-panel {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f5f1ff;
+}
+.l-dark .fee-panel ul {
+  color: #d5ccea;
+}

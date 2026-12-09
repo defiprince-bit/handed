@@ -1,94 +1,111 @@
 # Handed
 
-**Pay links over the Fiber Network, with escrow that protects the freelancer.**
+Handed is a pay link for freelancers, with escrow built in. You send your client one link. They pay. The money is held, not sent, until they approve the work. If they say nothing for 48 hours, it's released to you.
 
-A freelancer creates a pay link. The client opens it and pays from a browser wallet (CKB KeyWay), with no account on Handed. The payment travels over a Fiber channel and lands in seconds. The money is held in escrow until the client approves the work, and it releases to the freelancer automatically when the review window ends, unless the client opens a dispute with a reason.
+It runs on the Fiber Network testnet. The amounts are testnet CKB, a stand-in for RUSD dollars.
 
-Built for the Nervos *Show Me the Use Case: Fiber Network Product Hackathon* (build window 4–18 Dec 2026). New project, new code.
+## Why I built it
 
-> Status: work in progress, testnet only.
+I'm Douglas. I build for crypto and web3 clients, and I know a lot of freelancers and creators here in Nigeria. Getting paid for work you already delivered should not be a worry. For many people it is.
 
-## The problem
+Before building more, I asked three creators how they get paid. It's a small sample, so I treat it as a guide, not proof.
 
-Getting paid across borders is slow and expensive for freelancers, and fixed-price work carries a second risk: the client can receive the work and then never approve payment. Handed tackles both: instant settlement over Fiber, and an escrow that cannot be held hostage forever.
+- One sold ₦10,000 of goods on credit. The client kept postponing and never paid. By the time money like that comes, inflation has already eaten some of it.
+- One was paid upfront for an NFT job, then the client refused the rest when the mint did badly.
+- One works with Nigerian clients by bank transfer and had no late payments this year, but said escrow would help a lot with new clients. The worry there was clients sitting on approval after the work is done.
 
-## How escrow protects the freelancer
+Two of the three wanted escrow. All three were fine with a 0.5% fee. All three worried about how the client pays: two said a crypto wallet will put clients off, and one never clicks payment links at all. Two need cash-out to a local bank before they would use it for real. I changed the product because of these answers (see below).
 
-Handed uses Fiber **hold invoices**. When the client pays, the funds are locked in the payment; only Handed's server holds the preimage that releases them.
+## What it does
 
-- **The client can't pull the money back.** Once paid, a hold invoice is either settled (released to the freelancer) or cancelled (refunded) by Handed, not by the payer.
-- **Auto-release.** If the client doesn't approve or dispute within the review window, the money goes to the freelancer. Silence is not a veto.
-- **Disputes need a reason.** A client who disputes must say why. In v1, disputes are reviewed manually.
-- **Milestones.** Large jobs are split, so a bad client can hold up one piece, not the whole job.
-- **Client track record.** Approvals, disputes and auto-releases build a visible history for each client.
+1. You create a link with an amount and a note. A big job can be split into milestones.
+2. Your client opens the link. They see your name, your record (how many payments were paid, approved and disputed), the amount, and the fees.
+3. They pay with a KeyWay wallet (you sign in with email, no app and no seed phrase), or from any Fiber wallet by scanning a QR code.
+4. The money is held. Both of you see a countdown: "Auto-releases in 47h unless you report a problem".
+5. The client approves and you get paid. Or they do nothing and it releases after 48 hours. Or they report a problem with a written reason, and it goes to review.
+6. Both sides get a receipt.
 
-The release window has to fit inside how long Fiber lets a hold stay locked; we are measuring that on testnet and will document the result here.
+## How the escrow works
 
-## Money plan (proposal, to validate with ~5 freelancers)
+Each pay link is a Fiber hold invoice. My server creates the invoice with a payment hash, and only my server knows the secret (the preimage) that claims it.
 
-- **Who pays:** the receiver (freelancer), a small percentage per payment received through a link. Working proposal: about **0.5%**, kept under the receive fees some cross-border accounts charge.
-- **First payments free:** the first N payments on a new account carry no fee (N to be set after validation).
-- **Network fee:** the client (payer) covers the Fiber routing fee, so the freelancer's only cost is our cut.
-- Our fee is app-side accounting shown as its own line on the receipt; the Fiber routing fee is shown separately.
-- We do not claim to be cheaper overall than any named service; fiat cash-out is not built yet (see below).
+- When the client pays, the payment reaches my node and waits there. The client can't pull it back, and the freelancer doesn't have it yet.
+- Approve, or 48 hours with no reply: the server settles the invoice and the freelancer is paid.
+- Problem reported and upheld: the server cancels the invoice and the client gets everything back, with no fee.
+- Each milestone is its own hold invoice, so a problem holds up one part of a job, not all of it.
 
-## Architecture
+One thing I learned on testnet: a held payment can't stay held forever. When one of mine got close to its lock limit, the peer in front of my node force-closed the whole channel, about 2 h 39 min before the limit. So every hold here has a 4-day limit, the review window is 48 hours inside it, and a safety job releases or refunds anything still held 24 hours before the limit.
 
-```
-Client (browser wallet)      Handed server                     Freelancer (browser)
-  opens pay link  ───────▶   API: create hold invoice  ◀──────  "Request payment"
-  pays via KeyWay ───────▶   Fiber node (testnet)      ──────▶  balance + receipt
-                             settle / cancel / auto-release
-```
+Disputes are decided by hand in v1. That's me, and it doesn't scale. It's on the list.
 
-- We run our own Fiber node (v0.10.1, testnet). Its JSON-RPC stays on the server (`src/lib/fiber.ts`) and is never exposed to the browser.
-- Invoice status is verified server-side.
-- Hosted site (Vercel): relay mode. The site never calls the node; it writes invoice jobs to a hosted Turso (libSQL) database and a relay worker on the node box polls it, runs only invoice methods on the hub and writes results back. Auto-release and the hold-limit safety (settle or cancel 24 h before a hold's limit) run on that worker. Details: [docs/operations.md](docs/operations.md).
+## Fees
 
-## What works and what's mocked
+- The first 3 payments are free for the freelancer.
+- After that, 0.5% is taken from the freelancer's amount when the money is released. Not before.
+- The client pays only the Fiber network fee. On testnet I measured 0.002001 CKB to send 1 CKB.
+- No fee on refunds.
+- Cash-out to a local bank is not built yet. Today the money stays as a balance.
+
+I don't claim Handed is cheaper than every other way to get paid. On some routes it isn't.
+
+## What's real and what isn't
 
 | Part | Status |
 | --- | --- |
-| Pay link → Fiber hold invoice → paid/held | working on testnet |
-| Client approve (settle) or auto-release after the review window | working on testnet |
-| Dispute with a reason, then manual review: release or refund (cancel) | working on testnet |
-| Milestones (each milestone its own hold invoice) | working on testnet (approve / dispute→refund / auto-release per milestone) |
-| Client track record (paid, approved, disputed, auto-released, refunded) | working (local stats, v1) |
-| Receipt / proof of payment (`/r/[id]`) | working |
-| Landing page and freelancer dashboard | working |
-| Asset | **Testnet CKB, stand-in for RUSD** (the Stable++ faucet needs a JoyID browser wallet; we have not claimed RUSD yet) |
-| Cash-out to a local bank | **mocked**, labelled "coming later" |
-| "Pay from any Fiber wallet" (QR code of the hold invoice + Copy; the page polls the same way) | working |
-| Browser wallet (CKB KeyWay) hand-off | working through the KeyWay React SDK (registered app ID, see [docs/keyway-handoff.md](docs/keyway-handoff.md)). Real-browser test on 4 Dec: signed in, opened a channel, payment held at 10:50 WAT. Copy-invoice fallback always works; a local "Pay with test node" helper is used for tests |
-| Hosted site through the relay (no inbound port on the node box) | working locally end to end (6 paths); hosted preview waiting on a database token |
-| Mainnet | out of scope |
+| Pay link, hold, approve, auto-release, report, review, refund | Working on Fiber testnet |
+| Milestones, client and freelancer track record, receipts | Working |
+| KeyWay wallet payment | Working, tested in a real browser on 4 Dec |
+| Pay from any Fiber wallet (QR and copy) | Built; not yet scanned with a real phone wallet |
+| Hosted site that relays to my node | Built and tested on my box against the hosted database. Not deployed yet |
+| Money | Testnet CKB, stand-in for RUSD. I couldn't get testnet RUSD into my node yet |
+| Cash-out to a local bank | Not built. The screen says "coming later" |
+| Card or bank pay-in for clients | Not built. On the roadmap |
+| Dispute decisions | Manual in v1 |
+| Mainnet | Not in scope for the hackathon |
 
-Measured Fiber timings and hold-timeout findings: [docs/fiber-testnet-findings.md](docs/fiber-testnet-findings.md).
+Numbers I measured on testnet (1 CKB per payment): held in 1.0 to 1.25 seconds, released in 0.9 seconds, refunded in 1.6 seconds. With the hosted relay, creating a pay link took about 2.2 seconds.
 
-## Run locally
+## How to run it
 
-You need a Fiber v0.10.1 testnet node. RPC stays on the server (`FIBER_RPC_URL`).
+You need a Fiber v0.10.1 testnet node. Its RPC stays on the server and never reaches the browser.
 
 ```bash
-cp .env.example .env.local   # point FIBER_RPC_URL at your fnn node (server-side only)
+cp .env.example .env.local   # set FIBER_RPC_URL to your fnn node
 npm install
 npm run dev
 ```
 
-- `/` landing page
-- `/dashboard` freelancer dashboard: balance, held, pay links with statuses, client track record
-- `/new` create a pay link (optional milestones)
-- `/pay/[id]` client: pay, approve, or report a problem
-- `/p/[id]` freelancer: waiting, held, received, or disputed
-- `/cash-out` mocked cash-out
-- `/r/[id]` receipt / proof of payment
-- `/review` v1 manual dispute review (needs `HANDED_REVIEW_KEY` when set)
-- `GET /api/health` reports whether the server can reach the Fiber node
+Pages:
 
-To exercise escrow against a second local node, set `FIBER_PAYER_RPC_URL` and `ALLOW_TEST_PAY=true`, then run `node scripts/e2e-escrow.mjs` while the app is running.
+- `/` the landing page
+- `/dashboard` your balance, held money, pay links and client records
+- `/new` create a pay link (with optional milestones)
+- `/pay/[id]` what the client sees: pay, approve, or report a problem
+- `/p/[id]` what the freelancer sees for one payment
+- `/r/[id]` the receipt
+- `/review` manual dispute review (needs `HANDED_REVIEW_KEY` when set)
+- `/cash-out` the "coming later" screen
 
-Switching to RUSD: set `NEXT_PUBLIC_HANDED_ASSET=rusd`. Invoices then carry the RUSD xUDT type script (8 decimals, Stable++ testnet values by default; override with `RUSD_*`), and amounts display in dollars. Operations, restarts and deployment: [docs/operations.md](docs/operations.md).
+To test escrow end to end with a second local node, set `FIBER_PAYER_RPC_URL` and `ALLOW_TEST_PAY=true`, start the app, then run `node scripts/e2e-escrow.mjs`. It runs 6 paths: approve, dispute and refund, auto-release, milestones, the guards, and the track record.
+
+The hosted setup (a relay worker on the node box and a hosted database, with no open port on the box) is in [docs/operations.md](docs/operations.md). Testnet findings are in [docs/fiber-testnet-findings.md](docs/fiber-testnet-findings.md).
+
+## What's next
+
+From the survey, in this order:
+
+1. Card or bank pay-in for clients, so they don't need to know crypto.
+2. Cash-out to a local bank.
+3. RUSD dollars instead of testnet CKB.
+4. An optional "direct" mode with no escrow, for clients you already trust.
+5. A flat-fee option, to test against the percentage.
+6. Faster, fairer disputes than one person deciding by hand.
+7. Mainnet.
+
+## Team
+
+Douglas Godwin Michael (product and build) and David Effiong (design). Team name: Handed.
 
 ## Credits
 
-Open-source Fiber projects we build on or learn from (MIT): [CKB KeyWay](https://github.com/officialcmg/ckb-keyway), [FiberNuts](https://github.com/code3ks/fibernuts), [Fiber LSP Kit](https://github.com/calledAdo/fiber-lsp-kit), [Clasp](https://github.com/Enoch208/Clasp), and [Fiber](https://github.com/nervosnetwork/fiber) itself.
+Open-source Fiber projects I built on or learned from (MIT): [CKB KeyWay](https://github.com/officialcmg/ckb-keyway), [FiberNuts](https://github.com/code3ks/fibernuts), [Fiber LSP Kit](https://github.com/calledAdo/fiber-lsp-kit), [Clasp](https://github.com/Enoch208/Clasp), and [Fiber](https://github.com/nervosnetwork/fiber).
