@@ -6,6 +6,7 @@
 //    review window and applies the hold-limit safety, without depending on the site.
 // Start: HANDED_STORE=db HANDED_DB_URL=... HANDED_DB_TOKEN=... node --import tsx src/worker/relay.ts
 import type { InStatement } from "@libsql/client";
+import { writeFileSync } from "node:fs";
 import { db, ensureSchema } from "../lib/db";
 import { tickEscrow } from "../lib/escrow";
 
@@ -21,9 +22,22 @@ const SWEEP_MS = Number(process.env.RELAY_SWEEP_MS ?? 1000);
 // Test only: adds a delay before each job-queue query, to measure the relay against a
 // local file database as if it were the hosted one (box -> Turso measured at ~178 ms warm).
 const SIM_RTT_MS = Number(process.env.RELAY_SIMULATED_DB_RTT_MS ?? 0);
+// A hung request to the hosted database (no client-side timeout in libsql) used to block a loop
+// forever without logging. Every DB call now fails after DB_TIMEOUT_MS, is logged, and is retried.
+const DB_TIMEOUT_MS = Number(process.env.RELAY_DB_TIMEOUT_MS ?? 12_000);
+function withDbTimeout<T>(what: string, p: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`database ${what} timed out after ${DB_TIMEOUT_MS} ms`)), DB_TIMEOUT_MS);
+  });
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
+}
+
 async function sql(stmt: InStatement) {
   if (SIM_RTT_MS) await new Promise((r) => setTimeout(r, SIM_RTT_MS));
-  return db().execute(stmt);
+  const r = await withDbTimeout("query", db().execute(stmt));
+  lastDbOkAt = Date.now();
+  return r;
 }
 
 const log = (m: string) =>
@@ -88,6 +102,7 @@ async function sweepLoop() {
   for (;;) {
     try {
       const { changed } = await tickEscrow();
+      lastDbOkAt = Date.now();
       if (changed) log(`escrow sweep: ${changed} link(s) changed`);
     } catch (e) {
       log(`escrow sweep failed: ${e instanceof Error ? e.message : e}`);
@@ -100,28 +115,51 @@ async function cleanupLoop() {
   for (;;) {
     await new Promise((r) => setTimeout(r, 10 * 60_000));
     try {
-      await db().execute({
+      await withDbTimeout("cleanup", db().execute({
         sql: "DELETE FROM jobs WHERE status IN ('done', 'error') AND done_at < ?",
         args: [Date.now() - 60 * 60_000],
-      });
+      }));
       // A job stuck in 'running' (worker restarted mid-job) is retried.
-      await db().execute({
+      await withDbTimeout("cleanup", db().execute({
         sql: "UPDATE jobs SET status = 'pending' WHERE status = 'running' AND created_at < ?",
         args: [Date.now() - 5 * 60_000],
-      });
+      }));
     } catch (e) {
       log(`cleanup failed: ${e instanceof Error ? e.message : e}`);
     }
   }
 }
 
+// Heartbeat for the box watchdog: every 30 s, if a database call succeeded in the last 60 s,
+// touch RELAY_HEARTBEAT_FILE and log "heartbeat". If the loops are stuck, the file goes stale.
+const HEARTBEAT_MS = Number(process.env.RELAY_HEARTBEAT_MS ?? 30_000);
+const HEARTBEAT_FRESH_MS = 60_000;
+const HEARTBEAT_FILE = process.env.RELAY_HEARTBEAT_FILE ?? "";
+let lastDbOkAt = 0;
+function heartbeat() {
+  if (Date.now() - lastDbOkAt > HEARTBEAT_FRESH_MS) {
+    log(`heartbeat skipped: no successful database call for ${Math.round((Date.now() - lastDbOkAt) / 1000)} s`);
+    return;
+  }
+  if (HEARTBEAT_FILE) {
+    try {
+      writeFileSync(HEARTBEAT_FILE, `${new Date().toISOString()}\n`);
+    } catch (e) {
+      log(`heartbeat file failed: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+  log("heartbeat");
+}
+
 async function main() {
-  await ensureSchema();
+  await withDbTimeout("schema setup", ensureSchema());
   const info = (await hub("node_info", [{}])) as { version?: string };
   log(`relay worker started · hub fiber ${info?.version ?? "?"} · database ${new URL(process.env.HANDED_DB_URL ?? "file:x").protocol}`);
   void jobLoop();
   void sweepLoop();
   void cleanupLoop();
+  heartbeat();
+  setInterval(heartbeat, HEARTBEAT_MS);
 }
 
 main().catch((e) => {
