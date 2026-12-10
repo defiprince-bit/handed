@@ -58,6 +58,7 @@
 .lv4 .nav ul{display:flex;list-style:none;margin-right:8px}
 .lv4 .nav ul a{display:block;padding:8px 14px;font-size:15px;font-weight:450;color:var(--tx2)}
 .lv4 .nav .btn{height:42px;padding:0 20px;font-size:15px}
+.lv4 .nav .btn{min-height:0}
 .lv4 .thm{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;margin-right:6px;color:var(--tx2)}
 .lv4 .thm svg{width:19px;height:19px}.lv4 .thm .i-m{display:none}
 :root[data-theme=dark] .lv4 .thm .i-s{display:none}:root[data-theme=dark] .lv4 .thm .i-m{display:block}
