@@ -71,6 +71,23 @@ export function LandingFx() {
       ph3.querySelectorAll<HTMLElement>(".p3-trk").forEach((tr, i) => { tr.style.animationDelay = `${-i * 5.3}s`; });
     }
 
+    // Sheet-over: as the page scrolls through the hero, the phone drifts down at 45% of the scroll speed,
+    // so the next section rises over its lower part. Transform only; off for reduced motion.
+    if (!reduce && hero && phone) {
+      let raf = 0;
+      const par = () => {
+        raf = 0;
+        const r = hero.getBoundingClientRect();
+        const span = Math.max(1, r.height * 0.8);
+        const p = Math.min(1, Math.max(0, -r.top / span));
+        hero.style.setProperty("--p3shift", `${(p * span * 0.45).toFixed(1)}px`);
+      };
+      const onScroll = () => { if (!raf) raf = requestAnimationFrame(par); };
+      par();
+      window.addEventListener("scroll", onScroll, { passive: true });
+      cleanups.push(() => { window.removeEventListener("scroll", onScroll); if (raf) cancelAnimationFrame(raf); });
+    }
+
     const acc = document.getElementById("acc");
     const onToggle = (e: Event) => {
       const t = e.target as HTMLDetailsElement;

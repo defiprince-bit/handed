@@ -273,3 +273,23 @@
 .lv4 .hero > .wrap{position:relative;z-index:6}
 /* The phone hero keeps its original light look in dark mode too (the v3 design is light only). */
 :root[data-theme=dark] .ph3{color:#120E1A}
+
+/* ===== v7 fixes (10 Dec) ===== */
+/* Phone keeps its true 310x660 (≈19.5:9) frame on mobile; it is scaled as a whole, never squashed. */
+@media (max-width:760px){
+  .ph3 .p3-phone{height:660px;zoom:var(--p3s,.86)}
+  .ph3.p3-phone-wrap{padding-bottom:110px}
+  /* tapes sit on the bottom edge of the (now taller) phone, not across its middle */
+  .ph3 .p3-l1{--y:calc(var(--pt,340px) + 610px)}
+  .ph3 .p3-l2{--y:calc(var(--pt,340px) + 646px)}
+  .ph3 .p3-r1{--y:calc(var(--pt,340px) + 684px)}
+}
+@media (max-width:480px){
+  .ph3 .p3-phone{zoom:var(--p3s,.8)}
+}
+/* Sheet-over: JS (--p3shift) moves the phone down slower than the page; the next section slides up over its lower part. */
+.lv4 .hero > .p3-phone-wrap{translate:0 var(--p3shift,0px)}
+
+.lv4 .flowsec{position:relative;z-index:9;margin-top:calc(-1 * var(--ov,150px));padding-top:0}
+.lv4 .flowsec .fcard{border-radius:44px 44px 44px 44px;box-shadow:0 -30px 60px -30px rgba(30,10,80,.45)}
+@media (max-width:760px){.lv4 .flowsec{--ov:280px}}
