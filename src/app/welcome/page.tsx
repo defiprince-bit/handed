@@ -77,7 +77,7 @@ export default function Welcome() {
           </label>
 
           {error && <p className="notice bad" role="alert">{error}</p>}
-          <button className="btn" type="submit" disabled={!canGo || busy}>
+          <button className="btn btn-next" type="submit" disabled={!canGo || busy}>
             {busy ? "Saving…" : "Continue to my dashboard"}
           </button>
           {!canGo && (

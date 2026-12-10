@@ -40,7 +40,7 @@ export function WalletStep({ onChange }: { onChange: (c: WalletClaim) => void })
   if (!authenticated) {
     return (
       <div className="grid gap-3">
-        <KeyWayLoginButton />
+        <KeyWayLoginButton className="btn" />
         <p className="quiet text-sm">You’ll get a code by email. No password, nothing to install.</p>
       </div>
     );
@@ -68,7 +68,7 @@ export function WalletInvoice({ amountCkb, onInvoice }: { amountCkb: number; onI
     return (
       <div className="grid gap-2">
         <p className="quiet text-sm">Or sign in to your KeyWay wallet and we’ll make the invoice for you.</p>
-        <KeyWayLoginButton />
+        <KeyWayLoginButton className="btn" />
       </div>
     );
   }

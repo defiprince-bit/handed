@@ -1897,3 +1897,11 @@ textarea.mono {
   font-size: 12.5px;
   min-height: 96px;
 }
+/* Onboarding: the "Continue" button only looks primary once it can be used. */
+.btn.btn-next:disabled {
+  opacity: 1;
+  color: var(--mut);
+  background: var(--s2);
+  border-color: var(--line);
+  box-shadow: none;
+}
