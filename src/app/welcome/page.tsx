@@ -1,0 +1,96 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Shell } from "@/components/ui";
+import { KeyWayRoot, WalletStep, keywayOn, type WalletClaim } from "@/components/keyway-setup";
+import { postJson } from "@/components/use-link";
+
+export default function Welcome() {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [claim, setClaim] = useState<WalletClaim>({ ready: false, authenticated: false });
+  const [testMode, setTestMode] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const onChange = useCallback((c: WalletClaim) => setClaim(c), []);
+
+  useEffect(() => {
+    fetch("/api/session", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.freelancer?.onboarded) router.replace("/dashboard");
+        setTestMode(Boolean(d.testMode));
+      })
+      .catch(() => {});
+  }, [router]);
+
+  const hasWallet = Boolean(claim.address);
+  const canGo = name.trim().length >= 2 && (hasWallet || (testMode && !keywayOn));
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await postJson("/api/onboard", { name: name.trim(), walletAddress: claim.address, keywayUserId: claim.userId });
+      router.push("/dashboard");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn’t finish setup.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Shell>
+      <div className="mx-auto max-w-[560px]">
+        <p className="kick quiet">Step 1 of 1</p>
+        <h1 className="disp mb-2 text-[34px] font-bold leading-tight">Set up your Handed account</h1>
+        <p className="quiet mb-6">
+          Connect the wallet where your money will go when you withdraw, and tell us the name clients should see on your
+          payment links.
+        </p>
+        <form onSubmit={submit} className="card grid gap-6">
+          <section className="grid gap-3">
+            <h2 className="text-lg font-semibold">1. Connect your wallet</h2>
+            {keywayOn ? (
+              <KeyWayRoot>
+                <WalletStep onChange={onChange} />
+              </KeyWayRoot>
+            ) : (
+              <p className="notice warn">
+                Wallet sign-in isn’t switched on for this server{testMode ? " (test mode: you can continue without it)" : ""}.
+              </p>
+            )}
+          </section>
+
+          <label className="field">
+            2. Your name on payment links
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Ada Okafor, or Ada Designs"
+              maxLength={40}
+              autoComplete="name"
+              required
+            />
+          </label>
+
+          {error && <p className="notice bad" role="alert">{error}</p>}
+          <button className="btn" type="submit" disabled={!canGo || busy}>
+            {busy ? "Saving…" : "Continue to my dashboard"}
+          </button>
+          {!canGo && (
+            <p className="quiet text-sm">
+              {!hasWallet && !(testMode && !keywayOn) ? "Connect your wallet to continue. " : ""}
+              {name.trim().length < 2 ? "Add a name (at least 2 characters)." : ""}
+            </p>
+          )}
+        </form>
+        <p className="quiet mt-4 text-sm">
+          Your wallet address is only used to remember where you withdraw to. Handed never holds your wallet keys.
+        </p>
+      </div>
+    </Shell>
+  );
+}

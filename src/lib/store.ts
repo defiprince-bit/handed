@@ -43,7 +43,35 @@ export type LinkRecord = {
   closedBy?: "hold-limit";
 };
 
-export type Freelancer = { id: string; name: string; createdAt: number };
+export type Freelancer = {
+  id: string;
+  name: string;
+  createdAt: number;
+  /** Set when the freelancer finished onboarding (wallet sign-in plus a display name). */
+  onboardedAt?: number;
+  /** KeyWay account id and CKB address the freelancer connected. Claimed by the browser, not yet verified server-side. */
+  keywayUserId?: string;
+  walletAddress?: string;
+};
+
+export type WithdrawalStatus = "pending" | "sending" | "sent" | "failed";
+/** A withdrawal of released balance, paid by the hub to a Fiber invoice from the freelancer's own wallet. */
+export type Withdrawal = {
+  id: string;
+  freelancerId: string;
+  amount: string; // shannons, equal to the invoice amount
+  invoice: string;
+  paymentHash: string;
+  payee?: string;
+  status: WithdrawalStatus;
+  createdAt: number;
+  updatedAt: number;
+  attempts: number;
+  sendingSince?: number;
+  sentAt?: number;
+  fee?: string;
+  error?: string;
+};
 export type Client = {
   id: string;
   paid: number;
@@ -57,6 +85,7 @@ export type Store = {
   links: LinkRecord[];
   freelancers: Freelancer[];
   clients: Client[];
+  withdrawals: Withdrawal[];
 };
 
 const DIR = path.join(process.cwd(), "data");
@@ -67,13 +96,14 @@ const FILE = path.join(DIR, "store.json");
 // site and the box worker never overwrite each other.
 const USE_DB = process.env.HANDED_STORE === "db";
 
-const empty = (): Store => ({ links: [], freelancers: [], clients: [] });
+const empty = (): Store => ({ links: [], freelancers: [], clients: [], withdrawals: [] });
 
 function normalise(s: Partial<Store> | null): Store {
   const out = (s ?? empty()) as Store;
   out.links ??= [];
   out.freelancers ??= [];
   out.clients ??= [];
+  out.withdrawals ??= [];
   return out;
 }
 

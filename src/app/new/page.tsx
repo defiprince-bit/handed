@@ -23,7 +23,10 @@ export default function NewLinkPage() {
   useEffect(() => {
     fetch("/api/session")
       .then((r) => r.json())
-      .then((d) => setName(d.freelancer?.name ?? ""));
+      .then((d) => {
+        if (d.freelancer && !d.freelancer.onboarded) router.replace("/welcome");
+        setName(d.freelancer?.name ?? "");
+      });
     fetch("/api/links")
       .then((r) => r.json())
       .then((d) => {
@@ -31,7 +34,7 @@ export default function NewLinkPage() {
         if (d.settings?.freeCount) setFreeCount(String(d.settings.freeCount));
         if (d.settings?.releaseWindowHours) setWindowHours(String(d.settings.releaseWindowHours));
       });
-  }, []);
+  }, [router]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();

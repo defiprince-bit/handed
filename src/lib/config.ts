@@ -8,7 +8,10 @@ export const FINAL_EXPIRY_DELTA_MS = Number(
 export const INVOICE_EXPIRY_SECONDS = Number(
   process.env.HANDED_INVOICE_EXPIRY_SECONDS ?? String(4 * 24 * 60 * 60),
 );
-export const DEFAULT_NAME = process.env.HANDED_NAME ?? "Amara";
+/** Largest single withdrawal, in whole CKB (also enforced by the relay worker before it pays). */
+export const MAX_WITHDRAW_CKB = Number(process.env.HANDED_MAX_WITHDRAW_CKB ?? "500");
+/** Most the worker pays out in any rolling 24 hours, in whole CKB. */
+export const MAX_WITHDRAW_DAILY_CKB = Number(process.env.HANDED_MAX_WITHDRAW_DAILY_CKB ?? "2000");
 export const ALLOW_TEST_PAY = process.env.ALLOW_TEST_PAY === "true";
 /** Short review windows for tests (always on with ALLOW_TEST_PAY; HANDED_TEST_WINDOWS for a preview). */
 export const ALLOW_TEST_WINDOWS = ALLOW_TEST_PAY || process.env.HANDED_TEST_WINDOWS === "true";

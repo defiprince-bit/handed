@@ -67,6 +67,17 @@ const client = new Map();
 const health = await req("/api/health");
 if (!health.ok || !health.testPay) throw new Error("server/fiber/test pay not ready: " + JSON.stringify(health));
 
+// Onboarding: a new visitor has no demo persona, can't create links yet, and gets in by finishing setup
+// (test mode allows it without a wallet; a real server needs the KeyWay wallet address).
+{
+  const me = await req("/api/session", { jar: freelancer });
+  if (me.freelancer.onboarded || me.freelancer.name) throw new Error("new visitor should have no name or account yet");
+  const blocked = await req("/api/links", { method: "POST", jar: freelancer, body: { amount: 1, note: "x" } }).then(() => "ALLOWED", (e) => e.message);
+  if (blocked === "ALLOWED") throw new Error("links must need onboarding");
+  await req("/api/onboard", { method: "POST", jar: freelancer, body: { name: "E2E Tester" } });
+  log({ path: "onboarding", before: "no name, links blocked", after: "named" });
+}
+
 // 0. how long until a new pay link has its invoice (create request round trip), 5 samples
 const createMs = [];
 for (let i = 0; i < 5; i++) {
@@ -199,6 +210,35 @@ if (byFreelancer === "ALLOWED" || byStranger === "ALLOWED") throw new Error("app
 // 6. client track record as the freelancer sees it
 const home = await req("/api/links", { jar: freelancer });
 log({ path: "track-record", clients: home.clients });
+
+// 7. withdraw released money to a wallet (needs the payer node, which plays the freelancer's wallet)
+if (PAYER) {
+  const rpc = async (method, params) => {
+    const r = await (await fetch(PAYER, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: [params] }) })).json();
+    if (r.error) throw new Error(`${method}: ${r.error.message}`);
+    return r.result;
+  };
+  const mkInvoice = (ckb) => rpc("new_invoice", { amount: "0x" + (BigInt(ckb) * 100000000n).toString(16), currency: "Fibt", description: "e2e withdraw", expiry: "0x258" }).then((r) => r.invoice_address);
+  const before = (await req("/api/withdrawals", { jar: freelancer })).balance;
+  const refusal = async (inv) => req("/api/withdrawals", { method: "POST", jar: freelancer, body: { invoice: inv } }).then(() => "ALLOWED", (e) => e.message.split(": ").slice(1).join(": "));
+  const tooMuch = await refusal(await mkInvoice(BigInt(before.available) / 100000000n + 50n));
+  const garbage = await refusal("not-an-invoice");
+  const inv = await mkInvoice(1);
+  const t7 = Date.now();
+  const first = await req("/api/withdrawals", { method: "POST", jar: freelancer, body: { invoice: inv } });
+  const again = await refusal(inv);
+  let w = first.withdrawal;
+  while (Date.now() - t7 < 90000 && !["sent", "failed"].includes(w.status)) {
+    await sleep(800);
+    w = (await req("/api/withdrawals", { jar: freelancer })).withdrawals.find((x) => x.id === w.id);
+  }
+  const after = (await req("/api/withdrawals", { jar: freelancer })).balance;
+  log({ path: "withdraw", status: w.status, ms: Date.now() - t7, fee: w.fee, error: w.error, balance_before: before.available, balance_after: after.available, over_balance: tooMuch, bad_invoice: garbage, same_invoice_twice: again });
+  if (w.status !== "sent") throw new Error("withdrawal not sent: " + (w.error ?? w.status));
+  if (BigInt(before.available) - BigInt(after.available) !== 100000000n) throw new Error("balance did not drop by the withdrawal");
+  if (tooMuch === "ALLOWED" || again === "ALLOWED" || garbage === "ALLOWED") throw new Error("withdraw guard failed");
+  if (!/already used/.test(again)) throw new Error("duplicate invoice should say already used");
+}
 
 console.error("e2e ok", out.length, "paths");
 process.exit(0);

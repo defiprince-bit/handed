@@ -9,12 +9,14 @@ import type { InStatement } from "@libsql/client";
 import { writeFileSync } from "node:fs";
 import { db, ensureSchema } from "../lib/db";
 import { tickEscrow } from "../lib/escrow";
+import { processWithdrawals } from "../lib/withdraw";
 
 if (process.env.HANDED_FIBER === "relay") throw new Error("The worker talks to the hub directly; unset HANDED_FIBER.");
 if (process.env.HANDED_STORE !== "db") throw new Error("Set HANDED_STORE=db so the worker shares the site's store.");
 
 const HUB = process.env.FIBER_RPC_URL ?? "http://127.0.0.1:8227";
-const ALLOWED = new Set(["new_invoice", "get_invoice", "settle_invoice", "cancel_invoice", "node_info"]);
+// "parse_invoice" is read-only (the site reads withdrawal invoices with it). Paying is never a job: see withdrawLoop.
+const ALLOWED = new Set(["new_invoice", "get_invoice", "settle_invoice", "cancel_invoice", "node_info", "parse_invoice"]);
 const ACTIVE_POLL_MS = Number(process.env.RELAY_ACTIVE_POLL_MS ?? 100);
 const IDLE_POLL_MS = Number(process.env.RELAY_IDLE_POLL_MS ?? 500);
 const SWEEP_MS = Number(process.env.RELAY_SWEEP_MS ?? 1000);
@@ -111,6 +113,19 @@ async function sweepLoop() {
   }
 }
 
+// Pays withdrawals the freelancers asked for (records in the store, checked again before paying).
+async function withdrawLoop() {
+  for (;;) {
+    try {
+      const moved = await processWithdrawals();
+      if (moved) log(`withdrawals: ${moved} moved`);
+    } catch (e) {
+      log(`withdraw pass failed: ${e instanceof Error ? e.message : e}`);
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+}
+
 async function cleanupLoop() {
   for (;;) {
     await new Promise((r) => setTimeout(r, 10 * 60_000));
@@ -157,6 +172,7 @@ async function main() {
   log(`relay worker started · hub fiber ${info?.version ?? "?"} · database ${new URL(process.env.HANDED_DB_URL ?? "file:x").protocol}`);
   void jobLoop();
   void sweepLoop();
+  void withdrawLoop();
   void cleanupLoop();
   heartbeat();
   setInterval(heartbeat, HEARTBEAT_MS);

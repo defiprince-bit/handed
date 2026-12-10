@@ -60,8 +60,8 @@ export function FeePanel({ fees, title = "What it costs" }: { fees: Fees; title?
           <b>No fee on refunds.</b> If a payment is refunded, nothing is taken from anyone.
         </li>
         <li>
-          <b>Not built yet:</b> cash-out to a local bank. It’s on the roadmap. Today the money stays as a balance in
-          Handed (testnet).
+          <b>Withdrawing is free on testnet.</b> Released money can be sent to your own wallet. Cash-out to a local bank
+          isn’t built yet. It’s on the roadmap.
         </li>
       </ul>
     </section>

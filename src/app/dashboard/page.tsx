@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { pairFor } from "@/components/ui";
 import { AppShell, Avatar, AssetLabel, BigAmount, ClientRecord, StatusPill, type ClientRecordStats } from "@/components/ui";
@@ -10,15 +11,12 @@ import { formatAmount, formatDuration, formatWat } from "@/lib/money";
 import { ASSET_KIND } from "@/lib/display";
 
 type Home = {
-  freelancer: { id: string; name: string };
+  freelancer: { id: string; name: string; onboarded: boolean };
+  balance: { released: string; reserved: string; available: string };
   links: PublicLink[];
   clients: (ClientRecordStats & { label: string })[];
   settings: { feeRate: number; freeCount: number; releaseWindowHours: number };
 };
-
-function kept(l: PublicLink) {
-  return BigInt(l.amount) - BigInt(l.ourFee ?? "0");
-}
 
 const FILTERS = ["all", "open", "held", "disputed", "released", "refunded"] as const;
 type Filter = (typeof FILTERS)[number];
@@ -36,13 +34,19 @@ export default function Dashboard() {
   const [offline, setOffline] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const now = useNow();
+  const router = useRouter();
 
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
     const tick = async () => {
       try {
         const res = await fetch("/api/links", { cache: "no-store" });
-        setData(await res.json());
+        const body = (await res.json()) as Home;
+        if (body.freelancer && !body.freelancer.onboarded) {
+          router.replace("/welcome");
+          return;
+        }
+        setData(body);
         setOffline(false);
       } catch {
         setOffline(true);
@@ -52,10 +56,12 @@ export default function Dashboard() {
     };
     tick();
     return () => clearTimeout(t);
-  }, []);
+  }, [router]);
 
   const links = data?.links ?? [];
-  const released = links.filter((l) => l.status === "released").reduce((n, l) => n + kept(l), 0n);
+  // What can be withdrawn now: released money minus anything already withdrawn or on its way out.
+  const available = BigInt(data?.balance.available ?? "0");
+  const reserved = BigInt(data?.balance.reserved ?? "0");
   const held = links.filter((l) => l.status === "held" || l.status === "disputed").reduce((n, l) => n + BigInt(l.amount), 0n);
   const fees = links.filter((l) => l.status === "released").reduce((n, l) => n + BigInt(l.ourFee ?? "0"), 0n);
   const shown = filter === "all" ? links : links.filter((l) => l.status === filter);
@@ -65,7 +71,7 @@ export default function Dashboard() {
     <AppShell>
       <div className="page-head">
         <div>
-          <p className="kick">{data ? "Welcome back" : " "}</p>
+          <p className="kick">{data ? "Your dashboard" : " "}</p>
           <h1>{data ? `Hi, ${data.freelancer.name}` : "Your payments"}</h1>
         </div>
         <span className="chip">{ASSET_KIND === "ckb" ? "Testnet CKB" : "Testnet RUSD"}</span>
@@ -75,13 +81,19 @@ export default function Dashboard() {
         <div className="top">
           Your balance <span className="chip">Testnet</span>
         </div>
-        <BigAmount value={released} />
+        <BigAmount value={available} />
         <AssetLabel className="!text-white/80" />
         <div className="meta">
           <div>
             <b>{formatAmount(held)}</b>
             <span>Held · releases when approved or after {data?.settings.releaseWindowHours ?? 48}h</span>
           </div>
+          {reserved > 0n && (
+            <div>
+              <b>{formatAmount(reserved)}</b>
+              <span>Withdrawn or on its way to your wallet</span>
+            </div>
+          )}
           <div>
             <b>{formatAmount(fees)}</b>
             <span>Fees paid · first {data?.settings.freeCount ?? 3} free</span>
@@ -91,8 +103,8 @@ export default function Dashboard() {
           <Link href="/new" className="btn btn-on">
             Request a payment
           </Link>
-          <Link href="/cash-out" className="btn btn-soft">
-            Cash out (coming later)
+          <Link href="/withdraw" className="btn btn-soft">
+            Withdraw to wallet
           </Link>
         </div>
       </section>

@@ -18,12 +18,16 @@ Two of the three wanted escrow. All three were fine with a 0.5% fee. All three w
 
 ## What it does
 
+0. You set up once: sign in with a wallet through KeyWay (an email code, nothing to install) and choose the name your clients will see. There is no pre-made demo account.
 1. You create a link with an amount and a note. A big job can be split into milestones.
 2. Your client opens the link. They see your name, your record (how many payments were paid, approved and disputed), the amount, and the fees.
 3. They pay with a KeyWay wallet (you sign in with email, no app and no seed phrase), or from any Fiber wallet by scanning a QR code.
 4. The money is held. Both of you see a countdown: "Auto-releases in 47h unless you report a problem".
 5. The client approves and you get paid. Or they do nothing and it releases after 48 hours. Or they report a problem with a written reason, and it goes to review.
 6. Both sides get a receipt.
+7. You withdraw released money to your own wallet: paste a Fiber invoice from it, and Handed pays it over Fiber. Held money can't be withdrawn.
+
+The app has a dark and a light theme (it follows your device by default, and the switch is in the menu), and a way back to the website from every page.
 
 ## How the escrow works
 
@@ -44,7 +48,8 @@ Disputes are decided by hand in v1. That's me, and it doesn't scale. It's on the
 - After that, 0.5% is taken from the freelancer's amount when the money is released. Not before.
 - The client pays only the Fiber network fee. On testnet I measured 0.002001 CKB to send 1 CKB.
 - No fee on refunds.
-- Cash-out to a local bank is not built yet. Today the money stays as a balance.
+- Withdrawing released money to your own wallet is free on testnet. Handed pays the small network fee.
+- Cash-out to a local bank is not built yet.
 
 I don't claim Handed is cheaper than every other way to get paid. On some routes it isn't.
 
@@ -58,7 +63,10 @@ I don't claim Handed is cheaper than every other way to get paid. On some routes
 | Pay from any Fiber wallet (QR and copy) | Built; not yet scanned with a real phone wallet |
 | Hosted site that relays to my node | Built and tested on my box against the hosted database. Not deployed yet |
 | Money | Testnet CKB, stand-in for RUSD. I couldn't get testnet RUSD into my node yet |
-| Cash-out to a local bank | Not built. The screen says "coming later" |
+| Sign-in and name | Wallet sign-in through KeyWay plus a name you choose. The wallet address is stored as you give it; sign-in doesn't yet re-open your account on another device (the account is tied to your browser) |
+| Withdraw to wallet | Working on Fiber testnet. Released money only, one invoice once, limits per withdrawal and per day. The recipient wallet needs a Fiber channel with room to receive |
+| Dark and light theme, way back to the website | Working |
+| Cash-out to a local bank | Not built. On the roadmap |
 | Card or bank pay-in for clients | Not built. On the roadmap |
 | Dispute decisions | Manual in v1 |
 | Mainnet | Not in scope for the hackathon |
@@ -84,9 +92,11 @@ Pages:
 - `/p/[id]` what the freelancer sees for one payment
 - `/r/[id]` the receipt
 - `/review` manual dispute review (needs `HANDED_REVIEW_KEY` when set)
-- `/cash-out` the "coming later" screen
+- `/welcome` first-time setup: wallet sign-in plus your name
+- `/withdraw` withdraw released money to your wallet, with history (`/cash-out` redirects here)
+- `/about` how Handed works
 
-To test escrow end to end with a second local node, set `FIBER_PAYER_RPC_URL` and `ALLOW_TEST_PAY=true`, start the app, then run `node scripts/e2e-escrow.mjs`. It runs 6 paths: approve, dispute and refund, auto-release, milestones, the guards, and the track record.
+To test escrow end to end with a second local node, set `FIBER_PAYER_RPC_URL` and `ALLOW_TEST_PAY=true`, start the app, then run `node scripts/e2e-escrow.mjs`. It runs 9 checks: onboarding, approve, dispute and refund, auto-release, milestones, the guards, the track record, and a withdrawal to a wallet. The relay worker (`npm run relay`) must be running to pay withdrawals; the site never pays out by itself.
 
 The hosted setup (a relay worker on the node box and a hosted database, with no open port on the box) is in [docs/operations.md](docs/operations.md). Testnet findings are in [docs/fiber-testnet-findings.md](docs/fiber-testnet-findings.md).
 
@@ -95,7 +105,7 @@ The hosted setup (a relay worker on the node box and a hosted database, with no 
 From the survey, in this order:
 
 1. Card or bank pay-in for clients, so they don't need to know crypto.
-2. Cash-out to a local bank.
+2. Cash-out to a local bank (wallet withdrawals already work).
 3. RUSD dollars instead of testnet CKB.
 4. An optional "direct" mode with no escrow, for clients you already trust.
 5. A flat-fee option, to test against the percentage.

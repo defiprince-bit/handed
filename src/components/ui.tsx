@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { PublicLink } from "@/lib/store";
 import { ASSET_LABEL } from "@/lib/display";
 import { formatAmount, formatDuration, formatWat } from "@/lib/money";
+import { ThemeButton, ThemeSwitch } from "@/components/theme";
 import { avatarUrl, type AvatarRing, type AvatarRole } from "@/lib/avatar-url";
 
 export function Lockup() {
@@ -34,7 +35,10 @@ export function Shell({
         <Link href="/" aria-label="Handed home">
           <Lockup />
         </Link>
-        {right ?? <span className="chip">Testnet</span>}
+        <div className="top-right">
+          {right ?? <span className="chip">Testnet</span>}
+          <ThemeButton />
+        </div>
       </header>
       <main className="client-body">{children}</main>
       <AvatarCredit />
@@ -43,15 +47,25 @@ export function Shell({
 }
 
 const NAV = [
-  ["/dashboard", "Home"],
-  ["/", "About"],
+  ["/dashboard", "Dashboard"],
+  ["/withdraw", "Withdraw"],
   ["/review", "Review"],
+  ["/about", "About"],
 ] as const;
 
 /** Freelancer pages: left rail on desktop, bottom tabs on mobile. */
 export function AppShell({ children, current = "/dashboard" }: { children: React.ReactNode; current?: string }) {
   return (
     <div className="app">
+      <header className="mobile-top mobile-only">
+        <Link href="/" className="lockup-wrap" aria-label="Handed home">
+          <Lockup />
+        </Link>
+        <div className="top-right">
+          <Link href="/" className="chip site-chip">Website</Link>
+          <ThemeButton />
+        </div>
+      </header>
       <aside className="rail">
         <Link href="/" className="lockup-wrap" aria-label="Handed home">
           <Lockup />
@@ -64,6 +78,10 @@ export function AppShell({ children, current = "/dashboard" }: { children: React
           ))}
         </nav>
         <div className="sp" />
+        <Link href="/" className="navlink site-link">
+          <span aria-hidden>←</span> <span>Handed website</span>
+        </Link>
+        <ThemeSwitch />
         <p className="note">{ASSET_LABEL}. Testnet demo.</p>
       </aside>
       <main className="app-main">{children}</main>

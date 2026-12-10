@@ -4,6 +4,7 @@ import { ensureFreelancer } from "@/lib/session";
 import { ALLOW_TEST_WINDOWS, FEE_RATE, FREE_COUNT, RELEASE_WINDOW_MS } from "@/lib/config";
 import { publicLink, readStore } from "@/lib/store";
 import { clientStats } from "@/lib/escrow";
+import { balanceOf, publicWithdrawal } from "@/lib/withdraw";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,12 @@ export async function GET() {
   return Response.json({
     freelancer,
     links,
+    balance: balanceOf(store, freelancer.id),
+    withdrawals: store.withdrawals
+      .filter((w) => w.freelancerId === freelancer.id)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 10)
+      .map(publicWithdrawal),
     clients,
     settings: {
       feeRate: FEE_RATE,
@@ -32,6 +39,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   const freelancer = await ensureFreelancer();
+  if (!freelancer.onboarded) {
+    return Response.json({ error: "Connect your wallet and add your name first.", needsOnboarding: true }, { status: 403 });
+  }
   const body = (await req.json()) as {
     amount?: number;
     note?: string;
