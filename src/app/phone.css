@@ -290,6 +290,14 @@
 /* Sheet-over: JS (--p3shift) moves the phone down slower than the page; the next section slides up over its lower part. */
 .lv4 .hero > .p3-phone-wrap{translate:0 var(--p3shift,0px)}
 
-.lv4 .flowsec{position:relative;z-index:9;margin-top:calc(-1 * var(--ov,150px));padding-top:0}
+/* v8: no pull-up at rest, so the whole phone and the tapes behind it show before the next section starts to overlap. */
+.lv4 .flowsec{position:relative;z-index:9;margin-top:0;padding-top:40px}
 .lv4 .flowsec .fcard{border-radius:44px 44px 44px 44px;box-shadow:0 -30px 60px -30px rgba(30,10,80,.45)}
-@media (max-width:760px){.lv4 .flowsec{--ov:280px}}
+@media (max-width:760px){.lv4 .flowsec{padding-top:24px}}
+
+/* v8: tapes run across the lower part of the phone, behind it (desktop look), on mobile too. */
+@media (max-width:760px){
+  .ph3 .p3-l1{--y:calc(var(--pt,340px) + 470px)}
+  .ph3 .p3-l2{--y:calc(var(--pt,340px) + 510px)}
+  .ph3 .p3-r1{--y:calc(var(--pt,340px) + 550px)}
+}

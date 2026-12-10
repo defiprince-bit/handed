@@ -346,3 +346,16 @@
 @media (hover:none){
   .lv4 .bc:active,.lv4 .nc:active{transform:scale(.98)!important}
 }
+
+/* ===== v8 fixes (10 Dec) ===== */
+/* Every icon tile on the landing is in normal flow (the app's .tile rule made them absolute, on top of titles). */
+.lv4 .tile{position:relative;left:auto;top:auto;transform:none}
+.lv4 .ih{gap:14px;align-items:center}
+@media (max-width:480px){
+  /* header pill: 40px tall, inside the same 20px side gutters as the hero text */
+  .lv4 .nav{height:40px;width:calc(100% - 40px);padding:0 4px 0 12px}
+  .lv4 .brand .lk-full{height:17px}
+  .lv4 .thm{width:30px;height:30px;margin-right:2px}
+  .lv4 .thm svg{width:14px;height:14px}
+  .lv4 .nav .btn{height:32px;padding:0 13px;font-size:14px}
+}

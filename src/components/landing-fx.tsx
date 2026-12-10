@@ -80,7 +80,9 @@ export function LandingFx() {
         const r = hero.getBoundingClientRect();
         const span = Math.max(1, r.height * 0.8);
         const p = Math.min(1, Math.max(0, -r.top / span));
-        hero.style.setProperty("--p3shift", `${(p * span * 0.45).toFixed(1)}px`);
+        // v8: the lag is capped at a quarter of the phone's height, so the next section never covers more than that.
+        const cap = phone.getBoundingClientRect().height * 0.25;
+        hero.style.setProperty("--p3shift", `${Math.min(p * span * 0.45, cap).toFixed(1)}px`);
       };
       const onScroll = () => { if (!raf) raf = requestAnimationFrame(par); };
       par();
