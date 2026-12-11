@@ -83,3 +83,29 @@ export async function ensureClient(): Promise<string> {
 export async function peekFreelancerId() {
   return cookieId(FID);
 }
+
+const NONCE = "handed_resume";
+
+/** Starts a resume: whether an onboarded account uses this wallet, plus a one-time message for the wallet to sign. */
+export async function startResume(address: string) {
+  const exists = await withStore((s) => s.freelancers.some((f) => f.onboardedAt && f.walletAddress === address));
+  if (!exists) return { exists: false as const };
+  const nonce = randomBytes(16).toString("hex");
+  (await cookies()).set(NONCE, nonce, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 600 });
+  return { exists: true as const, nonce };
+}
+
+export async function takeResumeNonce() {
+  const jar = await cookies();
+  const n = jar.get(NONCE)?.value;
+  jar.delete(NONCE);
+  return n;
+}
+
+/** Points this browser at the onboarded account that owns `address`. Call only after the wallet proved it. */
+export async function adoptFreelancerByWallet(address: string) {
+  const f = await withStore((s) => s.freelancers.find((x) => x.onboardedAt && x.walletAddress === address));
+  if (!f) return null;
+  (await cookies()).set(FID, f.id, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
+  return view(f);
+}

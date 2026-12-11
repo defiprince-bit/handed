@@ -101,3 +101,63 @@ export function WalletInvoice({ amountCkb, onInvoice }: { amountCkb: number; onI
     </div>
   );
 }
+
+/** If this wallet already has a Handed account, lets the user open it here by signing a one-time message. */
+export function ResumeStep({ onExisting, onResumed }: { onExisting: (v: boolean) => void; onResumed: () => void }) {
+  const { authenticated } = useKeyWay();
+  const wallet = useCkbWallet();
+  const address = authenticated ? wallet.address : undefined;
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!address) return;
+    let off = false;
+    fetch(`/api/session/resume?address=${encodeURIComponent(address)}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (off) return;
+        setMessage(d.exists ? d.message : null);
+        onExisting(Boolean(d.exists));
+      })
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [address, onExisting]);
+
+  if (!message) return null;
+
+  async function confirm() {
+    if (!wallet.signer || !wallet.publicKey || !address || !message) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const signature = await wallet.signer.signMessageRaw(message);
+      const r = await fetch("/api/session/resume", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ address, publicKey: wallet.publicKey, signature }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Couldn't open your account.");
+      onResumed();
+    } catch (e) {
+      setErr(plainError(e, "Couldn't open your account. Please try again."));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="notice grid gap-3">
+      <p>
+        <strong>Welcome back.</strong> This wallet already has a Handed account. Confirm it&apos;s you to open it here.
+      </p>
+      <button className="btn" type="button" disabled={busy || !wallet.signer} onClick={confirm}>
+        {busy ? "Opening your account…" : "Confirm and open my account"}
+      </button>
+      {err && <p className="text-[var(--error)]" role="alert">{err}</p>}
+    </div>
+  );
+}

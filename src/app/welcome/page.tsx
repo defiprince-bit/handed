@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Shell } from "@/components/ui";
-import { KeyWayRoot, WalletStep, keywayOn, type WalletClaim } from "@/components/keyway-setup";
+import { KeyWayRoot, ResumeStep, WalletStep, keywayOn, type WalletClaim } from "@/components/keyway-setup";
 import { postJson } from "@/components/use-link";
 import { plainError } from "@/lib/plain-error";
 
@@ -15,6 +15,8 @@ export default function Welcome() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const onChange = useCallback((c: WalletClaim) => setClaim(c), []);
+  const [existing, setExisting] = useState(false);
+  const onExisting = useCallback((v: boolean) => setExisting(v), []);
 
   useEffect(() => {
     fetch("/api/session", { cache: "no-store" })
@@ -58,6 +60,7 @@ export default function Welcome() {
             {keywayOn ? (
               <KeyWayRoot>
                 <WalletStep onChange={onChange} />
+                <ResumeStep onExisting={onExisting} onResumed={() => router.replace("/dashboard")} />
               </KeyWayRoot>
             ) : (
               <p className="notice warn">
@@ -66,6 +69,7 @@ export default function Welcome() {
             )}
           </section>
 
+          {!existing && (
           <form onSubmit={submit} className="grid gap-6">
           <label className="field">
             2. Your name on payment links
@@ -90,6 +94,7 @@ export default function Welcome() {
             </p>
           )}
           </form>
+          )}
         </div>
         <p className="quiet mt-4 text-sm">
           Your wallet address is only used to remember where you withdraw to. Handed never holds your wallet keys.
