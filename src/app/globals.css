@@ -1905,3 +1905,9 @@ textarea.mono {
   border-color: var(--line);
   box-shadow: none;
 }
+
+/* Small loading spinner, used while sign-in or the dashboard is loading. */
+.loading-row{display:inline-flex;align-items:center;gap:10px}
+.spinner{width:18px;height:18px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;opacity:.7;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation-duration:2.4s}}

@@ -36,7 +36,7 @@ export function WalletStep({ onChange }: { onChange: (c: WalletClaim) => void })
     onChange({ address: address ?? undefined, userId: authenticated ? user?.id : undefined, ready, authenticated });
   }, [address, authenticated, user?.id, ready, onChange]);
 
-  if (!ready) return <p className="quiet">Loading wallet sign-in…</p>;
+  if (!ready) return <p className="quiet loading-row" role="status"><span className="spinner" aria-hidden="true" />Loading wallet sign-in…</p>;
   if (!authenticated) {
     return (
       <div className="grid gap-3">

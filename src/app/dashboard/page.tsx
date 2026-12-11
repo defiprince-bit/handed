@@ -71,7 +71,10 @@ export default function Dashboard() {
   if (!data) {
     return (
       <div className="grid min-h-screen place-items-center" aria-busy="true">
-        {offline && <p className="quiet" role="status">Reconnecting to Handed…</p>}
+        <p className="quiet loading-row" role="status">
+          <span className="spinner" aria-hidden="true" />
+          {offline ? "Reconnecting to Handed…" : "Loading Handed…"}
+        </p>
       </div>
     );
   }
