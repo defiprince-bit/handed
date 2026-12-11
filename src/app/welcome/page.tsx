@@ -50,7 +50,8 @@ export default function Welcome() {
           Connect the wallet where your money will go when you withdraw, and tell us the name clients should see on your
           payment links.
         </p>
-        <form onSubmit={submit} className="card grid gap-6">
+        {/* The KeyWay sign-in box has its own form, so it must not sit inside ours (nested forms break its Continue button). */}
+        <div className="card grid gap-6">
           <section className="grid gap-3">
             <h2 className="text-lg font-semibold">1. Connect your wallet</h2>
             {keywayOn ? (
@@ -64,6 +65,7 @@ export default function Welcome() {
             )}
           </section>
 
+          <form onSubmit={submit} className="grid gap-6">
           <label className="field">
             2. Your name on payment links
             <input
@@ -86,7 +88,8 @@ export default function Welcome() {
               {name.trim().length < 2 ? "Add a name (at least 2 characters)." : ""}
             </p>
           )}
-        </form>
+          </form>
+        </div>
         <p className="quiet mt-4 text-sm">
           Your wallet address is only used to remember where you withdraw to. Handed never holds your wallet keys.
         </p>

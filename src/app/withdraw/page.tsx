@@ -79,7 +79,12 @@ export default function Withdraw() {
         />
       </label>
       )}
-      {keywayOn && <WalletInvoice amountCkb={amountCkb} onInvoice={setInvoice} />}
+      {/* KeyWay's sign-in box has its own form; stop its submit from also submitting the withdraw form. */}
+      {keywayOn && (
+        <div onSubmit={(e) => e.stopPropagation()}>
+          <WalletInvoice amountCkb={amountCkb} onInvoice={setInvoice} />
+        </div>
+      )}
       <label className="field">
         Fiber invoice from your wallet
         <textarea
