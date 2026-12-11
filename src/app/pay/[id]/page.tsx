@@ -9,6 +9,7 @@ import { Countdown, FeePanel, NewToCrypto, SafetyBox } from "@/components/trust"
 import { postJson, useLink } from "@/components/use-link";
 import { formatAmount, formatWat } from "@/lib/money";
 import type { PublicLink } from "@/lib/store";
+import { plainError } from "@/lib/plain-error";
 
 const KeyWayPay = dynamic(() => import("@/components/keyway-pay"), { ssr: false });
 const AnyWalletPay = dynamic(() => import("@/components/any-wallet-pay"), { ssr: false });
@@ -56,7 +57,7 @@ export default function PayPage() {
       const data = await fn();
       setLink(data.link);
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Something went wrong.");
+      setMsg(plainError(e));
     } finally {
       setBusy(false);
     }

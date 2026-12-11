@@ -12,7 +12,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   KeyWayLoginButton,
   KeyWayProvider,
-  friendlyKeyWayError,
   toKeyWayError,
   useCkbWallet,
   useFiber,
@@ -21,11 +20,15 @@ import {
   type FiberChannelOpenPreview,
 } from "@ckb-keyway/react";
 import { formatAmount } from "@/lib/money";
+import { plainError, isNoPath } from "@/lib/plain-error";
+import { LogoLoader } from "@/components/logo-loader";
 
 const APP_ID = process.env.NEXT_PUBLIC_KEYWAY_APP_ID;
 const MAX_FEE_HEX = "0x5f5e100"; // 1 CKB ceiling on routing fee, same as KeyWay's demo
 // Official Fiber testnet node "bottle". Our hub has a public channel to "bracer", so a
 // channel to bottle routes payer -> bottle -> bracer -> hub (the route we measured).
+// Opening a channel through KeyWay locks about 1,000 CKB (channel funds plus reserve).
+const CHANNEL_MIN = 1_000n * 100_000_000n;
 const CHANNEL_PEER = "0x02b6d4e3ab86a2ca2fad6fae0ecb2e1e559e0b911939872a90abdda6d20302be71";
 
 export const keywayConfigured = Boolean(APP_ID);
@@ -85,6 +88,7 @@ export function KeyWayPayInner({
   const [progress, setProgress] = useState<string | null>(null);
   const [routable, setRoutable] = useState<boolean | null>(null);
   const [opening, setOpening] = useState<ChannelOpenStage | "starting" | null>(null);
+  const [estimateTry, setEstimateTry] = useState(0);
   const fiberRef = useRef(fiber);
   fiberRef.current = fiber;
   const walletRef = useRef(wallet);
@@ -125,6 +129,7 @@ export function KeyWayPayInner({
       return;
     }
     let cancelled = false;
+    let retryT: ReturnType<typeof setTimeout> | undefined;
     fiberRef.current
       .estimatePayment({ invoice, max_fee_amount: MAX_FEE_HEX })
       .then((e) => {
@@ -132,20 +137,27 @@ export function KeyWayPayInner({
         if (e.routable) {
           setRoutable(true);
           setMsg(null);
+          setProgress(null);
           onFee(e.fee.toString());
         } else {
           setRoutable(false);
-          setMsg(friendlyKeyWayError(e.error.message));
+          // A brand-new channel takes a few minutes to be announced; keep checking quietly instead of showing an error.
+          if (isNoPath(e.error.message)) {
+            setMsg(null);
+            setProgress("Finishing the connection to the network. This usually takes a minute or two…");
+            retryT = setTimeout(() => setEstimateTry((n) => n + 1), 15_000);
+          } else setMsg(plainError(e.error.message));
           onFee(null);
         }
       })
       .catch((e) => {
-        if (!cancelled) setMsg(friendlyKeyWayError(toKeyWayError(e).message));
+        if (!cancelled) setMsg(plainError(toKeyWayError(e).message));
       });
     return () => {
       cancelled = true;
+      if (retryT) clearTimeout(retryT);
     };
-  }, [running, needsLiquidity, invoice, spendable, onFee]);
+  }, [running, needsLiquidity, invoice, spendable, onFee, estimateTry]);
 
   async function connect() {
     setBusy(true);
@@ -153,7 +165,7 @@ export function KeyWayPayInner({
     try {
       await fiber.start();
     } catch (e) {
-      setMsg(friendlyKeyWayError(toKeyWayError(e).message));
+      setMsg(plainError(toKeyWayError(e).message));
     } finally {
       setBusy(false);
     }
@@ -166,7 +178,7 @@ export function KeyWayPayInner({
       await fiber.openChannel({ peer: CHANNEL_PEER, public: true }, (stage) => setOpening(stage));
       await fiberRef.current.refreshChannels();
     } catch (e) {
-      setMsg(friendlyKeyWayError(toKeyWayError(e).message));
+      setMsg(plainError(toKeyWayError(e).message));
     } finally {
       setOpening(null);
     }
@@ -186,7 +198,22 @@ export function KeyWayPayInner({
       // start the payment and let the pay page watch the invoice flip to "held".
       // (fiber.payInvoice would wait for settlement.)
       console.info("[handed] sendPayment start", { invoice: invoice.slice(0, 24) + "…", max_fee_amount: MAX_FEE_HEX });
-      const sent = await node.sendPayment({ invoice, max_fee_amount: MAX_FEE_HEX });
+      // A new channel can take a few minutes to be known across the network ("no path found").
+      // Retry by itself for up to 5 minutes instead of making the client start over.
+      const routeDeadline = Date.now() + 5 * 60_000;
+      let attempt = 0;
+      let sent = await node.sendPayment({ invoice, max_fee_amount: MAX_FEE_HEX });
+      while (sent.status === "Failed" && isNoPath(sent.failed_error ?? "") && Date.now() < routeDeadline) {
+        attempt += 1;
+        setProgress(`Finishing the connection to the network, then your payment goes through. Trying again automatically (${attempt})…`);
+        await new Promise((r) => setTimeout(r, 15_000));
+        try {
+          sent = await node.sendPayment({ invoice, max_fee_amount: MAX_FEE_HEX });
+        } catch (e) {
+          const raw = toKeyWayError(e).message;
+          if (!isNoPath(raw)) throw e;
+        }
+      }
       console.info("[handed] sendPayment result", sent);
       // sendPayment returns a result even when the payment failed: read it, don't assume.
       let status = sent.status;
@@ -209,27 +236,24 @@ export function KeyWayPayInner({
       if (status === "Failed") {
         const detail = failure ?? "no reason given";
         console.error("[handed] payment failed:", detail);
-        setMsg(`The payment failed: ${detail}`);
+        setMsg(plainError(detail));
       } else if (status === "Success") {
         setProgress("Payment complete.");
         onSent();
       } else {
-        setMsg(`Still waiting after 90 seconds (payment status: ${status}). Check this page again in a moment.`);
+        setMsg("Your payment is still on its way. Keep this page open; it updates by itself.");
       }
       if (status !== "Success") setProgress(null);
     } catch (e) {
       console.error("[handed] sendPayment threw", e);
-      const err = toKeyWayError(e);
-      const raw = err.message;
-      const friendly = friendlyKeyWayError(raw);
-      setMsg(friendly === raw ? `The payment didn't go through: ${raw}` : `${friendly} (${raw})`);
+      setMsg(plainError(toKeyWayError(e).message));
       setProgress(null);
     } finally {
       setBusy(false);
     }
   }
 
-  if (!ready) return <p className="quiet">Loading your wallet…</p>;
+  if (!ready) return <LogoLoader size={36} label="Loading your wallet…" />;
 
   const channelBusy = opening !== null || pending > 0;
 
@@ -238,7 +262,18 @@ export function KeyWayPayInner({
       {!authenticated && (
         <>
           <p className="quiet">Sign in with your email to pay from your KeyWay wallet. No Handed account needed.</p>
-          <KeyWayLoginButton />
+          <KeyWayLoginButton
+            className="btn kw-login"
+            loginLabel={
+              <>
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="5" width="18" height="14" rx="3" />
+                  <path d="m4 7 8 6 8-6" />
+                </svg>
+                Sign in with email to pay
+              </>
+            }
+          />
         </>
       )}
 
@@ -253,8 +288,9 @@ export function KeyWayPayInner({
           <h2 className="text-base font-semibold">Get ready to pay</h2>
           <p className="quiet">
             Your wallet has no money in a Fiber channel yet, so it can’t send this payment. This is a
-            one-time setup: add testnet CKB, then open a channel. These are test coins with no real
-            value.
+            one-time setup: add testnet CKB, then open a channel. Opening a channel needs about{" "}
+            <strong>1,000 test CKB</strong> in your wallet; most of it stays yours inside the channel. These are
+            test coins with no real value.
           </p>
 
           <div className="grid gap-1">
@@ -324,13 +360,13 @@ export function KeyWayPayInner({
                 <button
                   className="btn"
                   type="button"
-                  disabled={!wallet.address || !wallet.balance || wallet.balance <= 0n}
+                  disabled={!wallet.address || !wallet.balance || wallet.balance < CHANNEL_MIN}
                   onClick={openChannel}
                 >
                   Open channel
                 </button>
-                {(!wallet.balance || wallet.balance <= 0n) && (
-                  <p className="quiet">Add testnet CKB first. This unlocks once your balance shows up.</p>
+                {(!wallet.balance || wallet.balance < CHANNEL_MIN) && (
+                  <p className="quiet">Add at least 1,000 test CKB first. This unlocks once your balance shows it.</p>
                 )}
               </>
             )}
@@ -349,6 +385,18 @@ export function KeyWayPayInner({
         </>
       )}
 
+      {(opening !== null || pending > 0) && !approval && (
+        <div className="kw-overlay" role="dialog" aria-modal="true" aria-label="Opening your payment channel">
+          <div className="kw-pop">
+            <LogoLoader size={64} />
+            <h2 className="text-lg font-semibold">Opening your payment channel</h2>
+            <p className="quiet">
+              {opening && opening !== "starting" ? STAGE_COPY[opening] : "Waiting for the chain to confirm. This can take a few minutes."}
+            </p>
+            <p className="quiet text-sm">Keep this page open. You only do this once.</p>
+          </div>
+        </div>
+      )}
       {progress && <p className="quiet" role="status">{progress}</p>}
       {msg && <p className="text-[var(--error)]" role="alert">{msg}</p>}
     </div>

@@ -7,6 +7,7 @@ import { postJson } from "@/components/use-link";
 import { formatAmount, unitsToBase } from "@/lib/money";
 import { ASSET_KIND } from "@/lib/display";
 import type { PublicLink } from "@/lib/store";
+import { plainError } from "@/lib/plain-error";
 
 export default function NewLinkPage() {
   const router = useRouter();
@@ -49,7 +50,7 @@ export default function NewLinkPage() {
       });
       router.push(`/p/${data.links[0].id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn’t create the link.");
+      setError(plainError(err, "Couldn’t create the link."));
     } finally {
       setBusy(false);
     }

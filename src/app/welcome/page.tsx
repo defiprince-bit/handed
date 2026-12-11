@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Shell } from "@/components/ui";
 import { KeyWayRoot, WalletStep, keywayOn, type WalletClaim } from "@/components/keyway-setup";
 import { postJson } from "@/components/use-link";
+import { plainError } from "@/lib/plain-error";
 
 export default function Welcome() {
   const router = useRouter();
@@ -36,7 +37,7 @@ export default function Welcome() {
       await postJson("/api/onboard", { name: name.trim(), walletAddress: claim.address, keywayUserId: claim.userId });
       router.push("/dashboard");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn’t finish setup.");
+      setError(plainError(err, "Couldn’t finish setup."));
       setBusy(false);
     }
   }

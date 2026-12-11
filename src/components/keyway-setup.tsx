@@ -4,10 +4,10 @@
 // Same SDK and app ID as the payer side (keyway-pay.tsx). Sign-in is an email code, handled by KeyWay.
 import { useEffect, useState } from "react";
 import { LogoLoader } from "@/components/logo-loader";
+import { plainError } from "@/lib/plain-error";
 import {
   KeyWayLoginButton,
   KeyWayProvider,
-  friendlyKeyWayError,
   toKeyWayError,
   useCkbWallet,
   useFiber,
@@ -87,7 +87,7 @@ export function WalletInvoice({ amountCkb, onInvoice }: { amountCkb: number; onI
       });
       onInvoice(res.invoice_address);
     } catch (e) {
-      setMsg(friendlyKeyWayError(toKeyWayError(e).message));
+      setMsg(plainError(toKeyWayError(e).message));
     } finally {
       setBusy(false);
     }

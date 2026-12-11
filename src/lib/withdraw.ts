@@ -85,6 +85,9 @@ export async function inspectInvoice(invoice: string) {
 /** Checks the invoice and reserves the amount. Idempotent per invoice: one payment hash is accepted once. */
 export async function requestWithdrawal(freelancerId: string, invoice: string): Promise<Withdrawal> {
   const text = invoice.trim();
+  if (/^ck[bt]1/i.test(text)) {
+    throw new WithdrawError("That’s your wallet address, not an invoice. Tap “Make an invoice in my KeyWay wallet” and it fills this in for you (it starts with fibt…).");
+  }
   if (!/^fib[a-z]/i.test(text) || text.length > 4000) {
     throw new WithdrawError("Paste a Fiber invoice (it starts with fibt…).");
   }

@@ -7,6 +7,7 @@ import { AppShell, AssetLabel, BigAmount } from "@/components/ui";
 import { KeyWayRoot, WalletInvoice, keywayOn } from "@/components/keyway-setup";
 import { postJson } from "@/components/use-link";
 import { formatAmount, formatWat } from "@/lib/money";
+import { plainError } from "@/lib/plain-error";
 
 type Wd = { id: string; amount: string; status: "pending" | "sending" | "sent" | "failed"; createdAt: number; error?: string; fee?: string };
 type State = { balance: { released: string; reserved: string; available: string }; withdrawals: Wd[] };
@@ -60,7 +61,7 @@ export default function Withdraw() {
       setCkb("");
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn’t start the withdrawal.");
+      setError(plainError(err, "Couldn’t start the withdrawal."));
     } finally {
       setBusy(false);
     }
