@@ -55,7 +55,7 @@ export type Freelancer = {
 };
 
 export type WithdrawalStatus = "pending" | "sending" | "sent" | "failed";
-/** A withdrawal of released balance, paid by the hub to a Fiber invoice from the freelancer's own wallet. */
+/** A withdrawal of released balance, paid by the hub to a Fiber invoice or a plain wallet address of the freelancer's own. */
 export type Withdrawal = {
   id: string;
   freelancerId: string;
@@ -71,6 +71,12 @@ export type Withdrawal = {
   sentAt?: number;
   fee?: string;
   error?: string;
+  /** "fiber" (default, pays an invoice) or "onchain" (sends CKB to a normal wallet address). */
+  kind?: "fiber" | "onchain";
+  /** On-chain only: the destination ckt1 address, the signed transaction (kept so a retry resends the same one) and its hash. */
+  address?: string;
+  rawTx?: string;
+  txHash?: string;
 };
 export type Client = {
   id: string;

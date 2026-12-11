@@ -9,7 +9,7 @@ import { postJson } from "@/components/use-link";
 import { formatAmount, formatWat } from "@/lib/money";
 import { plainError } from "@/lib/plain-error";
 
-type Wd = { id: string; amount: string; status: "pending" | "sending" | "sent" | "failed"; createdAt: number; error?: string; fee?: string };
+type Wd = { id: string; amount: string; status: "pending" | "sending" | "sent" | "failed"; createdAt: number; error?: string; fee?: string; kind?: "fiber" | "onchain"; txHash?: string };
 type State = { balance: { released: string; reserved: string; available: string }; withdrawals: Wd[] };
 
 const WORDS: Record<Wd["status"], string> = {
@@ -28,6 +28,9 @@ export default function Withdraw() {
   const [error, setError] = useState<string | null>(null);
   const [wallet, setWallet] = useState<string | null>(null);
   const [other, setOther] = useState(false);
+  const [address, setAddress] = useState("");
+  const [showInvoice, setShowInvoice] = useState(false);
+  const toAddress = other && !showInvoice;
 
   const load = useCallback(async () => {
     try {
@@ -57,8 +60,9 @@ export default function Withdraw() {
     setBusy(true);
     setError(null);
     try {
-      await postJson("/api/withdrawals", { invoice });
+      await postJson("/api/withdrawals", toAddress ? { address: address.trim(), amount: ckb.trim() } : { invoice });
       setInvoice("");
+      if (toAddress) setAddress("");
       setCkb("");
       await load();
     } catch (err) {
@@ -70,7 +74,13 @@ export default function Withdraw() {
 
   const form = (
     <form onSubmit={submit} className="grid gap-4">
-      {keywayOn && (
+      {toAddress && (
+        <label className="field">
+          Wallet address (ckt1…)
+          <input className="mono" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="ckt1…" spellCheck={false} autoComplete="off" required />
+        </label>
+      )}
+      {keywayOn && (toAddress || !other) && (
       <label className="field">
         Amount to withdraw (CKB)
         <input
@@ -87,24 +97,42 @@ export default function Withdraw() {
           <WalletInvoice amountCkb={amountCkb} onInvoice={setInvoice} />
         </div>
       )}
-      <label className="field">
-        {other ? "Fiber invoice from the other wallet" : "Fiber invoice from your wallet"}
-        <textarea
-          className="mono"
-          value={invoice}
-          onChange={(e) => setInvoice(e.target.value.trim())}
-          placeholder="fibt1…"
-          spellCheck={false}
-          required
-        />
-      </label>
-      <p className="quiet text-sm">
-        The invoice sets the amount. Make it in your wallet for exactly what you want to withdraw (1 CKB minimum). We pay
-        the network fee.
-      </p>
+      {toAddress && (
+        <p className="quiet text-sm">
+          Works with any CKB wallet, like JoyID. Arrives in about a minute. Minimum 61 CKB, because a CKB wallet can only hold payments of at least that size. We pay the network fee.
+        </p>
+      )}
+      {!toAddress && (
+        <>
+          <label className="field">
+            {other ? "Fiber invoice" : "Fiber invoice from your wallet"}
+            <textarea
+              className="mono"
+              value={invoice}
+              onChange={(e) => setInvoice(e.target.value.trim())}
+              placeholder="fibt1…"
+              spellCheck={false}
+              required
+            />
+          </label>
+          <p className="quiet text-sm">
+            The invoice sets the amount. Make it in your wallet for exactly what you want to withdraw (1 CKB minimum). We pay
+            the network fee.
+          </p>
+        </>
+      )}
+      {other && (
+        <button type="button" className="quiet text-sm underline justify-self-start" onClick={() => { setShowInvoice((v) => !v); setInvoice(""); setError(null); }}>
+          {showInvoice ? "Back to a wallet address" : "Have a Fiber invoice instead? Paste it"}
+        </button>
+      )}
       {error && <p className="notice bad" role="alert">{error}</p>}
-      <button className="btn" type="submit" disabled={busy || !invoice || available < 100000000n}>
-        {busy ? "Checking the invoice…" : other ? "Withdraw to that wallet" : "Withdraw to my wallet"}
+      <button
+        className="btn"
+        type="submit"
+        disabled={busy || available < (toAddress ? 6100000000n : 100000000n) || (toAddress ? !address.trim() || !ckb.trim() : !invoice)}
+      >
+        {busy ? (toAddress ? "Starting the withdrawal…" : "Checking the invoice…") : other ? "Withdraw to that wallet" : "Withdraw to my wallet"}
       </button>
     </form>
   );
@@ -137,10 +165,10 @@ export default function Withdraw() {
           <h2 className="disp text-[24px] font-bold">Send it to your wallet</h2>
           {keywayOn && (
             <div className="seg" role="tablist" aria-label="Where to send it">
-              <button type="button" role="tab" aria-selected={!other} className={!other ? "on" : ""} onClick={() => { setOther(false); setInvoice(""); }}>
+              <button type="button" role="tab" aria-selected={!other} className={!other ? "on" : ""} onClick={() => { setOther(false); setInvoice(""); setError(null); }}>
                 My KeyWay wallet
               </button>
-              <button type="button" role="tab" aria-selected={other} className={other ? "on" : ""} onClick={() => { setOther(true); setInvoice(""); }}>
+              <button type="button" role="tab" aria-selected={other} className={other ? "on" : ""} onClick={() => { setOther(true); setInvoice(""); setError(null); }}>
                 A different wallet
               </button>
             </div>
@@ -149,13 +177,6 @@ export default function Withdraw() {
             <p className="quiet text-sm">
               Your connected wallet: <code className="hash">{wallet}</code>
             </p>
-          )}
-          {other && (
-            <ol className="quiet grid list-decimal gap-1 pl-5 text-sm">
-              <li>Open the other wallet. It must support Fiber, for example a Fiber node or another KeyWay account.</li>
-              <li>Create a Fiber invoice there for the exact amount you want to withdraw.</li>
-              <li>Paste it below and tap Withdraw. The money goes to whichever wallet made the invoice.</li>
-            </ol>
           )}
           {keywayOn ? <KeyWayRoot>{form}</KeyWayRoot> : form}
           <p className="notice">
@@ -176,6 +197,11 @@ export default function Withdraw() {
             </div>
             <div className="text-right">
               <span className="chip">{WORDS[w.status]}</span>
+              {w.status === "sent" && w.txHash && (
+                <div className="text-sm mt-1">
+                  <a className="underline" href={`https://testnet.explorer.nervos.org/transaction/${w.txHash}`} target="_blank" rel="noreferrer">View on the explorer</a>
+                </div>
+              )}
               {w.error && <div className="quiet text-sm mt-1">{w.error}</div>}
             </div>
           </div>

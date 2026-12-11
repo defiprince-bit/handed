@@ -1,6 +1,6 @@
 import { ensureFreelancer } from "@/lib/session";
 import { readStore } from "@/lib/store";
-import { balanceOf, publicWithdrawal, requestWithdrawal, WithdrawError } from "@/lib/withdraw";
+import { balanceOf, publicWithdrawal, requestOnchainWithdrawal, requestWithdrawal, WithdrawError } from "@/lib/withdraw";
 
 export const dynamic = "force-dynamic";
 
@@ -17,12 +17,14 @@ export async function GET() {
   });
 }
 
-/** Asks Handed to pay a Fiber invoice from the freelancer's released balance. The relay worker does the paying. */
+/** Asks Handed to pay a Fiber invoice, or send CKB to a wallet address, from the freelancer's released balance. The relay worker does the paying. */
 export async function POST(req: Request) {
   const f = await ensureFreelancer();
-  const body = (await req.json().catch(() => ({}))) as { invoice?: string };
+  const body = (await req.json().catch(() => ({}))) as { invoice?: string; address?: string; amount?: string };
   try {
-    const w = await requestWithdrawal(f.id, body.invoice ?? "");
+    const w = body.address
+      ? await requestOnchainWithdrawal(f.id, body.address, String(body.amount ?? ""))
+      : await requestWithdrawal(f.id, body.invoice ?? "");
     return Response.json({ withdrawal: publicWithdrawal(w) });
   } catch (e) {
     if (e instanceof WithdrawError) return Response.json({ error: e.message }, { status: e.status });
