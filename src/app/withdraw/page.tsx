@@ -27,6 +27,7 @@ export default function Withdraw() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [wallet, setWallet] = useState<string | null>(null);
+  const [other, setOther] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -81,13 +82,13 @@ export default function Withdraw() {
       </label>
       )}
       {/* KeyWay's sign-in box has its own form; stop its submit from also submitting the withdraw form. */}
-      {keywayOn && (
+      {keywayOn && !other && (
         <div onSubmit={(e) => e.stopPropagation()}>
           <WalletInvoice amountCkb={amountCkb} onInvoice={setInvoice} />
         </div>
       )}
       <label className="field">
-        Fiber invoice from your wallet
+        {other ? "Fiber invoice from the other wallet" : "Fiber invoice from your wallet"}
         <textarea
           className="mono"
           value={invoice}
@@ -103,7 +104,7 @@ export default function Withdraw() {
       </p>
       {error && <p className="notice bad" role="alert">{error}</p>}
       <button className="btn" type="submit" disabled={busy || !invoice || available < 100000000n}>
-        {busy ? "Checking the invoice…" : "Withdraw to my wallet"}
+        {busy ? "Checking the invoice…" : other ? "Withdraw to that wallet" : "Withdraw to my wallet"}
       </button>
     </form>
   );
@@ -134,10 +135,27 @@ export default function Withdraw() {
 
         <section className="card grid gap-4">
           <h2 className="disp text-[24px] font-bold">Send it to your wallet</h2>
-          {wallet && (
+          {keywayOn && (
+            <div className="seg" role="tablist" aria-label="Where to send it">
+              <button type="button" role="tab" aria-selected={!other} className={!other ? "on" : ""} onClick={() => { setOther(false); setInvoice(""); }}>
+                My KeyWay wallet
+              </button>
+              <button type="button" role="tab" aria-selected={other} className={other ? "on" : ""} onClick={() => { setOther(true); setInvoice(""); }}>
+                A different wallet
+              </button>
+            </div>
+          )}
+          {wallet && !other && (
             <p className="quiet text-sm">
               Your connected wallet: <code className="hash">{wallet}</code>
             </p>
+          )}
+          {other && (
+            <ol className="quiet grid list-decimal gap-1 pl-5 text-sm">
+              <li>Open the other wallet. It must support Fiber, for example a Fiber node or another KeyWay account.</li>
+              <li>Create a Fiber invoice there for the exact amount you want to withdraw.</li>
+              <li>Paste it below and tap Withdraw. The money goes to whichever wallet made the invoice.</li>
+            </ol>
           )}
           {keywayOn ? <KeyWayRoot>{form}</KeyWayRoot> : form}
           <p className="notice">
