@@ -3,6 +3,7 @@
 // Freelancer-side KeyWay pieces: sign-in during onboarding, and "create an invoice in my wallet" for withdrawals.
 // Same SDK and app ID as the payer side (keyway-pay.tsx). Sign-in is an email code, handled by KeyWay.
 import { useEffect, useState } from "react";
+import { LogoLoader } from "@/components/logo-loader";
 import {
   KeyWayLoginButton,
   KeyWayProvider,
@@ -36,7 +37,7 @@ export function WalletStep({ onChange }: { onChange: (c: WalletClaim) => void })
     onChange({ address: address ?? undefined, userId: authenticated ? user?.id : undefined, ready, authenticated });
   }, [address, authenticated, user?.id, ready, onChange]);
 
-  if (!ready) return <p className="quiet loading-row" role="status"><span className="spinner" aria-hidden="true" />Loading wallet sign-in…</p>;
+  if (!ready) return <LogoLoader size={36} label="Loading wallet sign-in…" />;
   if (!authenticated) {
     return (
       <div className="grid gap-3">

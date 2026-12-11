@@ -1906,8 +1906,15 @@ textarea.mono {
   box-shadow: none;
 }
 
-/* Small loading spinner, used while sign-in or the dashboard is loading. */
-.loading-row{display:inline-flex;align-items:center;gap:10px}
-.spinner{width:18px;height:18px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;opacity:.7;animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.spinner{animation-duration:2.4s}}
+/* Logo loader: the Handed circle lands on the bar, on a loop. */
+.logo-loader{display:inline-flex;flex-direction:column;align-items:center;gap:12px}
+.logo-loader svg{overflow:visible}
+.ll-s1{stop-color:#8B5CF6;animation:ll-c1 1.8s ease-in-out infinite}
+.ll-s2{stop-color:#C4B5FD;animation:ll-c2 1.8s ease-in-out infinite}
+.ll-ball{transform-box:fill-box;transform-origin:50% 100%;animation:ll-drop .9s cubic-bezier(.45,0,.55,1) infinite}
+.ll-bar{transform-box:fill-box;transform-origin:50% 50%;animation:ll-bar .9s ease-in-out infinite}
+@keyframes ll-drop{0%,100%{transform:translateY(-30px) scale(.96,1.04)}45%{transform:translateY(12px) scale(1,1)}55%{transform:translateY(12px) scale(1.12,.86)}70%{transform:translateY(0) scale(.98,1.02)}}
+@keyframes ll-bar{0%,45%,100%{transform:scale(1,1)}55%{transform:scale(1.04,.82)}70%{transform:scale(1,1)}}
+@keyframes ll-c1{0%,100%{stop-color:#8B5CF6}50%{stop-color:#6366F1}}
+@keyframes ll-c2{0%,100%{stop-color:#C4B5FD}50%{stop-color:#F0ABFC}}
+@media (prefers-reduced-motion:reduce){.ll-ball,.ll-bar{animation-duration:2.7s}}

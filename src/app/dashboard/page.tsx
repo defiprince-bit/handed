@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { LogoLoader } from "@/components/logo-loader";
 import { pairFor } from "@/components/ui";
 import { AppShell, Avatar, AssetLabel, BigAmount, ClientRecord, StatusPill, type ClientRecordStats } from "@/components/ui";
 import { timeLeft, useNow } from "@/components/trust";
@@ -71,10 +72,7 @@ export default function Dashboard() {
   if (!data) {
     return (
       <div className="grid min-h-screen place-items-center" aria-busy="true">
-        <p className="quiet loading-row" role="status">
-          <span className="spinner" aria-hidden="true" />
-          {offline ? "Reconnecting to Handed…" : "Loading Handed…"}
-        </p>
+        <LogoLoader label={offline ? "Reconnecting to Handed…" : "Loading Handed…"} />
       </div>
     );
   }
