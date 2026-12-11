@@ -67,6 +67,15 @@ export default function Dashboard() {
   const shown = filter === "all" ? links : links.filter((l) => l.status === filter);
   const count = (f: Filter) => (f === "all" ? links.length : links.filter((l) => l.status === f).length);
 
+  // Wait for the sign-in check before drawing anything, so a new visitor never sees the dashboard flash before /welcome.
+  if (!data) {
+    return (
+      <div className="grid min-h-screen place-items-center" aria-busy="true">
+        {offline && <p className="quiet" role="status">Reconnecting to Handed…</p>}
+      </div>
+    );
+  }
+
   return (
     <AppShell>
       <div className="page-head">
