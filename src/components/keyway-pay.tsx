@@ -144,7 +144,7 @@ export function KeyWayPayInner({
           // A brand-new channel takes a few minutes to be announced; keep checking quietly instead of showing an error.
           if (isNoPath(e.error.message)) {
             setMsg(null);
-            setProgress("Finishing the connection to the network. This usually takes a minute or two…");
+            setProgress(null);
             retryT = setTimeout(() => setEstimateTry((n) => n + 1), 15_000);
           } else setMsg(plainError(e.error.message));
           onFee(null);
@@ -379,9 +379,17 @@ export function KeyWayPayInner({
           <p className="quiet">
             Ready to pay. Spendable in your channel: <strong>{formatAmount(spendable)}</strong>.
           </p>
-          <button className="btn" type="button" disabled={busy || routable !== true} onClick={pay}>
-            {busy ? "Sending the payment…" : "Pay from KeyWay"}
-          </button>
+          {routable !== true && !msg && !busy ? (
+            <div className="kw-finding" role="status">
+              <LogoLoader size={48} />
+              <p className="font-semibold">Finding a path, please wait…</p>
+              <p className="quiet text-sm">Right after a new channel this can take a few minutes. The pay button appears here when it&apos;s ready.</p>
+            </div>
+          ) : (
+            <button className="btn" type="button" disabled={busy || routable !== true} onClick={pay}>
+              {busy ? "Sending the payment…" : "Ready. Tap to pay from KeyWay"}
+            </button>
+          )}
         </>
       )}
 
