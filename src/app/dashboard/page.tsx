@@ -93,6 +93,13 @@ export default function Dashboard() {
         </div>
         <BigAmount value={available} />
         <AssetLabel className="!text-white/80" />
+        {BigInt(data?.balance.test ?? "0") > 0n && (
+          <p className="mt-2 text-sm text-white/85">
+            You received {formatAmount(BigInt(data?.balance.test ?? "0"))} from test payments. That money is real on
+            testnet and shows as Received below, but test payments can’t be withdrawn, so it isn’t counted in this
+            balance.
+          </p>
+        )}
         <div className="meta">
           <div>
             <b>{formatAmount(held)}</b>
