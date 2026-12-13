@@ -272,7 +272,7 @@ export function ClientRecord({ stats, label = "Client track record" }: { stats: 
           </div>
         ))}
       </div>
-      <p className="quiet mt-2 text-xs">Counted on this Handed server only (v1).</p>
+      <p className="quiet mt-2 text-xs">Based on payments made through Handed.</p>
     </div>
   );
 }
