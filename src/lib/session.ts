@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { randomBytes } from "crypto";
-import { ALLOW_TEST_PAY } from "./config";
+import { ALLOW_TEST_PAY, JUDGE_TEST_PAY } from "./config";
 import { withStore, type Freelancer } from "./store";
 
 const FID = "handed_fid";
@@ -47,7 +47,7 @@ export async function onboardFreelancer(input: { name: string; walletAddress?: s
   if (name.length < 2) throw new Error("Enter a name of at least 2 characters.");
   const walletAddress = input.walletAddress?.trim() || undefined;
   if (walletAddress && !ADDRESS_RE.test(walletAddress)) throw new Error("That wallet address doesn't look right.");
-  if (!walletAddress && !ALLOW_TEST_PAY) throw new Error("Connect your wallet first.");
+  if (!walletAddress && !ALLOW_TEST_PAY && !JUDGE_TEST_PAY) throw new Error("Connect your wallet first.");
   const keywayUserId = input.keywayUserId?.trim().slice(0, 80) || undefined;
   return withStore((s) => {
     const f = s.freelancers.find((x) => x.id === id)!;

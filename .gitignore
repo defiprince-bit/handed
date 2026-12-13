@@ -44,3 +44,13 @@ next-env.d.ts
 # local payment store (may contain invoice preimages)
 /data
 .env.local
+
+# keys and box-only secrets (never commit)
+*.key
+*.preimage
+.pw
+.review-key
+relay*.env
+*.db
+*.db-shm
+*.db-wal

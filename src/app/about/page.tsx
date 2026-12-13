@@ -47,6 +47,10 @@ export default function About() {
           <p>
             This is a testnet build for the Nervos Fiber hackathon. The money is test CKB with no real value.
           </p>
+          <p>
+            Just trying it? You can skip the wallet at setup, and on any pay link a Handed test wallet can pay for you
+            (up to 2 CKB). Money from a test payment can’t be withdrawn.
+          </p>
           <p className="quiet">
             Light or dark: use the switch in the menu. <Link href="/" className="underline">Back to the Handed website</Link>
           </p>

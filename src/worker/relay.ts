@@ -10,6 +10,7 @@ import { writeFileSync } from "node:fs";
 import { db, ensureSchema } from "../lib/db";
 import { tickEscrow } from "../lib/escrow";
 import { processWithdrawals } from "../lib/withdraw";
+import { processTestPays } from "../lib/test-pay";
 
 if (process.env.HANDED_FIBER === "relay") throw new Error("The worker talks to the hub directly; unset HANDED_FIBER.");
 if (process.env.HANDED_STORE !== "db") throw new Error("Set HANDED_STORE=db so the worker shares the site's store.");
@@ -126,6 +127,19 @@ async function withdrawLoop() {
   }
 }
 
+// Judge test payments: pays requested ones from the test node (limits checked again in processTestPays).
+async function testPayLoop() {
+  for (;;) {
+    try {
+      const moved = await processTestPays();
+      if (moved) log(`test payments: ${moved} sent`);
+    } catch (e) {
+      log(`test pay pass failed: ${e instanceof Error ? e.message : e}`);
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+
 async function cleanupLoop() {
   for (;;) {
     await new Promise((r) => setTimeout(r, 10 * 60_000));
@@ -173,6 +187,7 @@ async function main() {
   void jobLoop();
   void sweepLoop();
   void withdrawLoop();
+  void testPayLoop();
   void cleanupLoop();
   heartbeat();
   setInterval(heartbeat, HEARTBEAT_MS);

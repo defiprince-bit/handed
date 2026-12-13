@@ -33,6 +33,7 @@ export default function PayPage() {
   const [reason, setReason] = useState("");
   const [showDispute, setShowDispute] = useState(false);
   const [testPayOn, setTestPayOn] = useState(false);
+  const [testMax, setTestMax] = useState<number | null>(null);
   const [walletFee, setWalletFee] = useState<string | null>(null);
   const [host, setHost] = useState("");
   const onFee = useCallback((f: string | null) => setWalletFee(f), []);
@@ -46,7 +47,10 @@ export default function PayPage() {
   useEffect(() => {
     fetch("/api/health")
       .then((r) => r.json())
-      .then((d) => setTestPayOn(Boolean(d.testPay)))
+      .then((d) => {
+        setTestPayOn(Boolean(d.testPay));
+        setTestMax(typeof d.testPayMaxCkb === "number" ? d.testPayMaxCkb : null);
+      })
       .catch(() => undefined);
   }, []);
 
@@ -67,6 +71,8 @@ export default function PayPage() {
   if (!link) return <Shell><p className="quiet">Loading…</p></Shell>;
 
   const fee = link.networkFee ?? walletFee ?? estimate ?? null;
+  const testSending = link.testPay?.status === "requested" || link.testPay?.status === "sending" || link.testPay?.status === "sent";
+  const testOverMax = testMax !== null && BigInt(link.amount) > BigInt(Math.round(testMax * 1e8));
   const name = link.freelancerName;
 
   return (
@@ -129,18 +135,31 @@ export default function PayPage() {
 
           {link.status === "open" && (
             <div className="grid gap-3">
+              {testPayOn && (
+                <div className="notice grid gap-3" aria-label="Test payment">
+                  <p>
+                    <b>Test payment</b> · for judges and anyone trying Handed. A Handed test wallet pays this link with
+                    testnet CKB, so you don’t need KeyWay or faucet funds.
+                    {testMax !== null ? ` Up to ${testMax} CKB per payment, and a few a day.` : ""} Money from a test payment
+                    can’t be withdrawn.
+                  </p>
+                  {link.testPay?.status === "failed" && link.testPay.error && <p className="notice bad">{link.testPay.error}</p>}
+                  <button
+                    className="btn btn-block"
+                    disabled={busy || testSending || testOverMax}
+                    type="button"
+                    onClick={() => run(() => postJson(`/api/links/${link.id}/pay-test`))}
+                  >
+                    {testOverMax
+                      ? `Test payments are up to ${testMax} CKB`
+                      : busy || testSending
+                        ? "Sending the test payment…"
+                        : "Pay with test wallet"}
+                  </button>
+                </div>
+              )}
               {keywayOn && (
                 <KeyWayPay invoice={link.invoiceAddress} amount={link.amount} onFee={onFee} onSent={() => setMsg(null)} />
-              )}
-              {testPayOn && (
-                <button
-                  className="btn btn-ghost"
-                  disabled={busy}
-                  type="button"
-                  onClick={() => run(() => postJson(`/api/links/${link.id}/pay-test`))}
-                >
-                  {busy ? "Sending the payment…" : "Pay with test node"}
-                </button>
               )}
               <hr />
               <AnyWalletPay invoice={link.invoiceAddress} />

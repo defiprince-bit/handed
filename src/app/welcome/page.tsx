@@ -12,6 +12,8 @@ export default function Welcome() {
   const [name, setName] = useState("");
   const [claim, setClaim] = useState<WalletClaim>({ ready: false, authenticated: false });
   const [testMode, setTestMode] = useState(false);
+  const [judgeMode, setJudgeMode] = useState(false);
+  const [skipWallet, setSkipWallet] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const onChange = useCallback((c: WalletClaim) => setClaim(c), []);
@@ -24,12 +26,14 @@ export default function Welcome() {
       .then((d) => {
         if (d.freelancer?.onboarded) router.replace("/dashboard");
         setTestMode(Boolean(d.testMode));
+        setJudgeMode(Boolean(d.judgeMode));
       })
       .catch(() => {});
   }, [router]);
 
   const hasWallet = Boolean(claim.address);
-  const canGo = name.trim().length >= 2 && (hasWallet || (testMode && !keywayOn));
+  const walletOk = hasWallet || (testMode && !keywayOn) || (judgeMode && skipWallet);
+  const canGo = name.trim().length >= 2 && walletOk;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -67,6 +71,15 @@ export default function Welcome() {
                 Wallet sign-in isn’t switched on for this server{testMode ? " (test mode: you can continue without it)" : ""}.
               </p>
             )}
+            {judgeMode && !hasWallet && !existing && (
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={skipWallet} onChange={(e) => setSkipWallet(e.target.checked)} />
+                <span>
+                  <b>Just testing Handed?</b> Skip the wallet for now. You can create links and take test payments, but you
+                  can’t withdraw until you connect a wallet.
+                </span>
+              </label>
+            )}
           </section>
 
           {!existing && (
@@ -89,7 +102,7 @@ export default function Welcome() {
           </button>
           {!canGo && (
             <p className="quiet text-sm">
-              {!hasWallet && !(testMode && !keywayOn) ? "Connect your wallet to continue. " : ""}
+              {!walletOk ? "Connect your wallet to continue. " : ""}
               {name.trim().length < 2 ? "Add a name (at least 2 characters)." : ""}
             </p>
           )}

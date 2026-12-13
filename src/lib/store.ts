@@ -41,6 +41,15 @@ export type LinkRecord = {
   releaseKind?: "approved" | "auto" | "review";
   /** Set when the hold-limit safety resolved the payment (released or refunded). */
   closedBy?: "hold-limit";
+  /** Judge test payment from Handed's test node (hosted site). Money from it is never withdrawable. */
+  testPay?: {
+    requestedAt: number;
+    /** Hashed connection IP, only for the per-day limit. Never sent to the browser. */
+    ipHash?: string;
+    status: "requested" | "sending" | "sent" | "failed";
+    sentAt?: number;
+    error?: string;
+  };
 };
 
 export type Freelancer = {
@@ -193,10 +202,14 @@ export function clientRecord(s: Store, id: string): Client {
 }
 
 export function publicLink(link: LinkRecord) {
-  const { preimage: _omit, payerCandidate: _cand, ...rest } = link;
+  const { preimage: _omit, payerCandidate: _cand, testPay, ...rest } = link;
   void _omit;
   void _cand;
-  return rest;
+  const test = testPay ? { status: testPay.status, error: testPay.error } : undefined;
+  return { ...rest, testPay: test };
 }
+
+/** Paid by Handed's test node (or still being paid by it). Such money is for trying Handed and can't be withdrawn. */
+export const isTestPaid = (l: LinkRecord) => Boolean(l.testPay && l.testPay.status !== "failed");
 
 export type PublicLink = ReturnType<typeof publicLink>;

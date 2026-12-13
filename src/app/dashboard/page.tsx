@@ -13,7 +13,7 @@ import { ASSET_KIND } from "@/lib/display";
 
 type Home = {
   freelancer: { id: string; name: string; onboarded: boolean };
-  balance: { released: string; reserved: string; available: string };
+  balance: { released: string; reserved: string; available: string; test?: string };
   links: PublicLink[];
   clients: (ClientRecordStats & { label: string })[];
   settings: { feeRate: number; freeCount: number; releaseWindowHours: number };
@@ -108,6 +108,12 @@ export default function Dashboard() {
             <b>{formatAmount(fees)}</b>
             <span>Fees paid · first {data?.settings.freeCount ?? 3} free</span>
           </div>
+          {BigInt(data?.balance.test ?? "0") > 0n && (
+            <div>
+              <b>{formatAmount(BigInt(data?.balance.test ?? "0"))}</b>
+              <span>From test payments · can’t be withdrawn</span>
+            </div>
+          )}
         </div>
         <div className="actions">
           <Link href="/new" className="btn btn-on">

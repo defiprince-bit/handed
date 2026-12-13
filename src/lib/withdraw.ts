@@ -10,7 +10,7 @@ import { ccc } from "@ckb-ccc/core";
 import { ASSET_KIND } from "./display";
 import { MAX_WITHDRAW_CKB, MAX_WITHDRAW_DAILY_CKB } from "./config";
 import { hubRpc, RELAY, toHex, type Hex } from "./fiber";
-import { withStore, readStore, type LinkRecord, type Store, type Withdrawal } from "./store";
+import { isTestPaid, withStore, readStore, type LinkRecord, type Store, type Withdrawal } from "./store";
 
 const SHANNONS = 100_000_000n;
 const MIN_WITHDRAW = SHANNONS; // 1 CKB
@@ -20,18 +20,19 @@ const MIN_EXPIRY_LEFT_MS = 60_000;
 const kept = (l: LinkRecord) => BigInt(l.amount) - BigInt(l.ourFee ?? "0");
 const live = (w: Withdrawal) => w.status !== "failed";
 
-export type Balance = { released: string; reserved: string; available: string };
+export type Balance = { released: string; reserved: string; available: string; test: string };
 
 /** Released money (amount minus our fee) less every withdrawal that is not failed. Held money is never counted. */
 export function balanceOf(store: Store, freelancerId: string): Balance {
-  const released = store.links
-    .filter((l) => l.freelancerId === freelancerId && l.status === "released")
-    .reduce((n, l) => n + kept(l), 0n);
+  const mine = store.links.filter((l) => l.freelancerId === freelancerId && l.status === "released");
+  // Money from judge test payments stays inside Handed's test nodes: shown, never withdrawable.
+  const released = mine.filter((l) => !isTestPaid(l)).reduce((n, l) => n + kept(l), 0n);
+  const test = mine.filter(isTestPaid).reduce((n, l) => n + kept(l), 0n);
   const reserved = store.withdrawals
     .filter((w) => w.freelancerId === freelancerId && live(w))
     .reduce((n, w) => n + BigInt(w.amount), 0n);
   const available = released > reserved ? released - reserved : 0n;
-  return { released: released.toString(), reserved: reserved.toString(), available: available.toString() };
+  return { released: released.toString(), reserved: reserved.toString(), available: available.toString(), test: test.toString() };
 }
 
 export const publicWithdrawal = ({ invoice: _i, rawTx: _r, ...rest }: Withdrawal) => {

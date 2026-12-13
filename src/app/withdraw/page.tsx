@@ -10,7 +10,7 @@ import { formatAmount, formatWat } from "@/lib/money";
 import { plainError } from "@/lib/plain-error";
 
 type Wd = { id: string; amount: string; status: "pending" | "sending" | "sent" | "failed"; createdAt: number; error?: string; fee?: string; kind?: "fiber" | "onchain"; txHash?: string };
-type State = { balance: { released: string; reserved: string; available: string }; withdrawals: Wd[] };
+type State = { balance: { released: string; reserved: string; available: string; test?: string }; withdrawals: Wd[] };
 
 const WORDS: Record<Wd["status"], string> = {
   pending: "Queued",
@@ -157,6 +157,12 @@ export default function Withdraw() {
               <b>{formatAmount(state?.balance.reserved ?? "0")}</b>
               <span>Already withdrawn or on its way</span>
             </div>
+            {BigInt(state?.balance.test ?? "0") > 0n && (
+              <div>
+                <b>{formatAmount(state?.balance.test ?? "0")}</b>
+                <span>From test payments · can’t be withdrawn</span>
+              </div>
+            )}
           </div>
           <p className="mt-3 text-sm opacity-85">Only released money can be withdrawn. Held payments stay held until they’re approved or the review window ends.</p>
         </section>
