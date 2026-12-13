@@ -63,6 +63,8 @@ export default function Dashboard() {
   // What can be withdrawn now: released money minus anything already withdrawn or on its way out.
   const available = BigInt(data?.balance.available ?? "0");
   const reserved = BigInt(data?.balance.reserved ?? "0");
+  // Released money from test payments: shown in the balance, never withdrawable.
+  const testMoney = BigInt(data?.balance.test ?? "0");
   const held = links.filter((l) => l.status === "held" || l.status === "disputed").reduce((n, l) => n + BigInt(l.amount), 0n);
   const fees = links.filter((l) => l.status === "released").reduce((n, l) => n + BigInt(l.ourFee ?? "0"), 0n);
   const shown = filter === "all" ? links : links.filter((l) => l.status === filter);
@@ -91,13 +93,11 @@ export default function Dashboard() {
         <div className="top">
           Your balance <span className="chip">Testnet</span>
         </div>
-        <BigAmount value={available} />
+        <BigAmount value={available + testMoney} />
         <AssetLabel className="!text-white/80" />
-        {BigInt(data?.balance.test ?? "0") > 0n && (
+        {testMoney > 0n && (
           <p className="mt-2 text-sm text-white/85">
-            You received {formatAmount(BigInt(data?.balance.test ?? "0"))} from test payments. That money is real on
-            testnet and shows as Received below, but test payments can’t be withdrawn, so it isn’t counted in this
-            balance.
+            {formatAmount(available)} withdrawable (test payments can’t be withdrawn)
           </p>
         )}
         <div className="meta">
