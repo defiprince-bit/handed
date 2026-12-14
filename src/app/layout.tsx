@@ -19,12 +19,12 @@ export const viewport: Viewport = {
   themeColor: "#120E1A",
 };
 
-// Theme order (design handoff): ?theme=, then localStorage "handed-theme", then the system setting.
-const themeScript = `(function(){try{var q=new URLSearchParams(location.search).get("theme");if(q==="light"||q==="dark")localStorage.setItem("handed-theme",q);var t=localStorage.getItem("handed-theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.setAttribute("data-theme",t)}catch(e){document.documentElement.setAttribute("data-theme","dark")}})()`;
+// Theme order (design handoff): ?theme=, then localStorage "handed-theme", then light by default.
+const themeScript = `(function(){try{var q=new URLSearchParams(location.search).get("theme");if(q==="light"||q==="dark")localStorage.setItem("handed-theme",q);var t=localStorage.getItem("handed-theme");if(t!=="light"&&t!=="dark")t="light";document.documentElement.setAttribute("data-theme",t)}catch(e){document.documentElement.setAttribute("data-theme","light")}})()`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning className={`${inter.variable} ${tight.variable} ${grotesk.variable} ${plex.variable} ${barlow.variable}`}>
+    <html lang="en" data-theme="light" suppressHydrationWarning className={`${inter.variable} ${tight.variable} ${grotesk.variable} ${plex.variable} ${barlow.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
