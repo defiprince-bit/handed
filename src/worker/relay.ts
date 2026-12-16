@@ -7,7 +7,7 @@
 // Start: HANDED_STORE=db HANDED_DB_URL=... HANDED_DB_TOKEN=... node --import tsx src/worker/relay.ts
 import type { InStatement } from "@libsql/client";
 import { writeFileSync } from "node:fs";
-import { db, ensureSchema } from "../lib/db";
+import { db, ensureSchema, resetDb } from "../lib/db";
 import { tickEscrow } from "../lib/escrow";
 import { processWithdrawals } from "../lib/withdraw";
 import { processTestPays } from "../lib/test-pay";
@@ -25,16 +25,51 @@ const SWEEP_MS = Number(process.env.RELAY_SWEEP_MS ?? 1000);
 // Test only: adds a delay before each job-queue query, to measure the relay against a
 // local file database as if it were the hosted one (box -> Turso measured at ~178 ms warm).
 const SIM_RTT_MS = Number(process.env.RELAY_SIMULATED_DB_RTT_MS ?? 0);
-// A hung request to the hosted database (no client-side timeout in libsql) used to block a loop
-// forever without logging. Every DB call now fails after DB_TIMEOUT_MS, is logged, and is retried.
+// Every network call the worker makes (hosted database and hub RPC) goes through fetch.
+// Wrap the global fetch once so each call carries a hard deadline that really aborts the
+// request, including reading the response body. Without this, a connection left half-open
+// (for example after the box was paused) can hang a loop.
+const FETCH_TIMEOUT_MS = Number(process.env.RELAY_FETCH_TIMEOUT_MS ?? 10_000);
+const baseFetch = globalThis.fetch;
+let dbFailures = 0;
+globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+  const deadline = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+  const given = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+  const signal = given ? AbortSignal.any([given, deadline]) : deadline;
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  const isDb = !url.startsWith(HUB);
+  return baseFetch(input, { ...init, signal }).then(
+    (res) => {
+      if (isDb) dbFailures = 0;
+      return res;
+    },
+    (e) => {
+      if (isDb && ++dbFailures >= 3) {
+        dbFailures = 0;
+        log("database: 3 failed calls in a row, opening a fresh database client");
+        resetDb();
+      }
+      throw e;
+    },
+  );
+}) as typeof fetch;
+
+// Second line of defence: even if a call never settles, the awaiter is released after
+// DB_TIMEOUT_MS, the failure is logged and the loop retries.
 const DB_TIMEOUT_MS = Number(process.env.RELAY_DB_TIMEOUT_MS ?? 12_000);
 function withDbTimeout<T>(what: string, p: Promise<T>): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`database ${what} timed out after ${DB_TIMEOUT_MS} ms`)), DB_TIMEOUT_MS);
+    timer = setTimeout(() => reject(new Error("database " + what + " timed out after " + DB_TIMEOUT_MS + " ms")), DB_TIMEOUT_MS);
   });
   return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
 }
+
+// Progress marks for the in-process watchdog (see loopWatchdog below).
+const loopProgress: Record<string, number> = {};
+const mark = (loop: string) => {
+  loopProgress[loop] = Date.now();
+};
 
 async function sql(stmt: InStatement) {
   if (SIM_RTT_MS) await new Promise((r) => setTimeout(r, SIM_RTT_MS));
@@ -96,6 +131,7 @@ async function jobLoop() {
       log(`job poll failed: ${e instanceof Error ? e.message : e}`);
       await new Promise((r) => setTimeout(r, 2000));
     }
+    mark("jobs");
     const active = Date.now() - lastJobAt < 60_000;
     await new Promise((r) => setTimeout(r, active ? ACTIVE_POLL_MS : IDLE_POLL_MS));
   }
@@ -110,6 +146,7 @@ async function sweepLoop() {
     } catch (e) {
       log(`escrow sweep failed: ${e instanceof Error ? e.message : e}`);
     }
+    mark("sweep");
     await new Promise((r) => setTimeout(r, SWEEP_MS));
   }
 }
@@ -123,6 +160,7 @@ async function withdrawLoop() {
     } catch (e) {
       log(`withdraw pass failed: ${e instanceof Error ? e.message : e}`);
     }
+    mark("withdraw");
     await new Promise((r) => setTimeout(r, 2000));
   }
 }
@@ -136,6 +174,7 @@ async function testPayLoop() {
     } catch (e) {
       log(`test pay pass failed: ${e instanceof Error ? e.message : e}`);
     }
+    mark("testpay");
     await new Promise((r) => setTimeout(r, 1000));
   }
 }
@@ -161,7 +200,7 @@ async function cleanupLoop() {
 
 // Heartbeat for the box watchdog: every 30 s, if a database call succeeded in the last 60 s,
 // touch RELAY_HEARTBEAT_FILE and log "heartbeat". If the loops are stuck, the file goes stale.
-const HEARTBEAT_MS = Number(process.env.RELAY_HEARTBEAT_MS ?? 30_000);
+const HEARTBEAT_MS = Number(process.env.RELAY_HEARTBEAT_MS ?? 10_000);
 const HEARTBEAT_FRESH_MS = 60_000;
 const HEARTBEAT_FILE = process.env.RELAY_HEARTBEAT_FILE ?? "";
 let lastDbOkAt = 0;
@@ -180,7 +219,37 @@ function heartbeat() {
   log("heartbeat");
 }
 
+// In-process watchdog: if a loop has not finished an iteration for LOOP_STALL_MS, exit so the
+// supervisor starts a fresh worker. Also exits when the clock jumped (the box was paused or
+// restored from a snapshot): open connections are usually dead after that.
+const LOOP_STALL_MS = Number(process.env.RELAY_LOOP_STALL_MS ?? 45_000);
+const LOOP_LIMITS: Record<string, number> = { jobs: LOOP_STALL_MS, sweep: LOOP_STALL_MS, withdraw: 60_000, testpay: 60_000 };
+function loopWatchdog() {
+  let lastTick = Date.now();
+  setInterval(() => {
+    const now = Date.now();
+    const gap = now - lastTick;
+    lastTick = now;
+    if (gap > 30_000) {
+      log("clock jumped " + Math.round(gap / 1000) + " s (the box was paused); restarting the relay worker");
+      process.exit(3);
+    }
+    for (const [loop, limit] of Object.entries(LOOP_LIMITS)) {
+      const at = loopProgress[loop];
+      if (at && now - at > limit) {
+        log(loop + " loop made no progress for " + Math.round((now - at) / 1000) + " s; restarting the relay worker");
+        process.exit(3);
+      }
+    }
+  }, 5_000);
+}
+
 async function main() {
+  mark("jobs");
+  mark("sweep");
+  mark("withdraw");
+  mark("testpay");
+  loopWatchdog();
   await withDbTimeout("schema setup", ensureSchema());
   const info = (await hub("node_info", [{}])) as { version?: string };
   log(`relay worker started · hub fiber ${info?.version ?? "?"} · database ${new URL(process.env.HANDED_DB_URL ?? "file:x").protocol}`);

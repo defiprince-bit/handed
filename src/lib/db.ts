@@ -17,6 +17,18 @@ export function db(): Client {
   return client;
 }
 
+/** Drops the cached client so the next db() call opens a fresh connection (the relay worker
+ *  uses this after repeated failures, e.g. a connection left dead by a network stall). */
+export function resetDb(): void {
+  try {
+    client?.close();
+  } catch {
+    // already closed
+  }
+  client = null;
+  ready = null;
+}
+
 /** Creates the two tables if missing. Safe to call often; runs once per process. */
 export function ensureSchema(): Promise<void> {
   // A local file database is shared by the site and the worker (two processes):
