@@ -1,4 +1,4 @@
-import { ASSET_KIND, TIME_ZONE } from "./display";
+import { ASSET_KIND } from "./display";
 
 /** Whole units of the asset (CKB, or RUSD later) to base units. Both have 8 decimals. */
 export const unitsToBase = (units: number): bigint => BigInt(Math.round(units * 1e8));
@@ -17,13 +17,17 @@ export function formatDollars(s: bigint | string | number, digits = 2): string {
   }).format(n);
 }
 
+/** Date and time in the visitor's own timezone, e.g. "18 Dec 2026, 09:17 GMT" or "… GMT-5". */
 export function formatWat(ms: number): string {
   const fmt = new Intl.DateTimeFormat("en-GB", {
-    timeZone: TIME_ZONE,
-    dateStyle: "medium",
-    timeStyle: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZoneName: "short",
   });
-  return `${fmt.format(new Date(ms))} WAT`;
+  return fmt.format(new Date(ms));
 }
 
 export function formatDuration(ms: number): string {

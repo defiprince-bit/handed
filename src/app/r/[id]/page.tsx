@@ -2,9 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublic } from "@/lib/escrow";
 import { ASSET_LABEL } from "@/lib/display";
-import { formatAmount, formatDuration, formatWat } from "@/lib/money";
+import { formatAmount, formatDuration } from "@/lib/money";
 import { AvatarPair, BigAmount, Shell, StatusPill } from "@/components/ui";
 import { PrintButton } from "./print-button";
+import { LocalTime } from "./local-time";
 
 export const dynamic = "force-dynamic";
 
@@ -61,14 +62,14 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
           <div className="rows">
             <Row k="For" v={link.note} />
             <Row k="Milestone" v={link.milestoneTotal ? `${link.milestoneIndex} of ${link.milestoneTotal}` : undefined} />
-            <Row k="Requested" v={formatWat(link.createdAt)} />
-            <Row k="Paid (held)" v={link.paidAt ? formatWat(link.paidAt) : undefined} />
+            <Row k="Requested" v={<LocalTime ms={link.createdAt} />} />
+            <Row k="Paid (held)" v={link.paidAt ? <LocalTime ms={link.paidAt} /> : undefined} />
             <Row k="Payment time" v={link.measuredMs ? formatDuration(link.measuredMs) : undefined} />
-            <Row k="Released" v={link.settledAt ? formatWat(link.settledAt) : undefined} />
+            <Row k="Released" v={link.settledAt ? <LocalTime ms={link.settledAt} /> : undefined} />
             <Row k="How" v={releasedHow} />
-            <Row k="Problem reported" v={link.disputedAt ? formatWat(link.disputedAt) : undefined} />
+            <Row k="Problem reported" v={link.disputedAt ? <LocalTime ms={link.disputedAt} /> : undefined} />
             <Row k="Reason given" v={link.disputeReason} />
-            <Row k="Refunded" v={link.refundedAt ? formatWat(link.refundedAt) : undefined} />
+            <Row k="Refunded" v={link.refundedAt ? <LocalTime ms={link.refundedAt} /> : undefined} />
             <Row k="Network fee, paid by the client" v={link.networkFee ? formatAmount(link.networkFee) : undefined} />
             <Row k="Our fee, paid by the freelancer" v={link.ourFee != null ? formatAmount(link.ourFee) : undefined} />
             <Row k="Freelancer keeps" v={released ? formatAmount(kept) : undefined} />
@@ -80,7 +81,7 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
             <code className="invoice-text">{link.invoiceAddress}</code>
           </div>
           <p className="small-print">
-            Status checked against the Handed Fiber node when this page loaded ({formatWat(Date.now())}). Fiber testnet.
+            Status checked against the Handed Fiber node when this page loaded ({<LocalTime ms={Date.now()} />}). Fiber testnet.
           </p>
         </div>
       </div>
